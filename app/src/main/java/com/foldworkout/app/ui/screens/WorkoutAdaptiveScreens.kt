@@ -57,6 +57,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.windowsizeclass.WindowSizeClass
 import androidx.compose.material3.windowsizeclass.WindowWidthSizeClass
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -68,6 +69,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -77,6 +79,7 @@ import com.foldworkout.app.domain.model.CardioInterval
 import com.foldworkout.app.domain.model.CardioPhase
 import com.foldworkout.app.domain.model.CircuitExercisePlan
 import com.foldworkout.app.service.CardioTimerState
+import com.foldworkout.app.service.HoldTimerAudioHelper
 import com.foldworkout.app.ui.components.BlacklistDialog
 import com.foldworkout.app.ui.components.CantPairDialog
 import com.foldworkout.app.ui.components.ExerciseMediaCard
@@ -681,21 +684,37 @@ private fun WeightAndRepControls(
             color = MaterialTheme.colorScheme.surface
         ) {
             if (exercise.isTimeBased) {
+                val context = LocalContext.current
+                val audioHelper = remember(context) { HoldTimerAudioHelper(context) }
+                DisposableEffect(audioHelper) {
+                    onDispose { audioHelper.release() }
+                }
+
                 val targetSec = exercise.durationSeconds.coerceAtLeast(10)
                 var remainingSec by remember(exercise.exerciseName, targetSec) { mutableIntStateOf(targetSec) }
+                var leadInSec by remember(exercise.exerciseName) { mutableIntStateOf(0) }
                 var isTimerRunning by remember(exercise.exerciseName) { mutableStateOf(false) }
 
                 LaunchedEffect(isTimerRunning, exercise.exerciseName) {
                     if (isTimerRunning) {
+                        // 5-second get-into-position lead-in: 5, 4, 3, 2, 1, Go!
+                        while (leadInSec > 0) {
+                            audioHelper.playCountdownTick(leadInSec)
+                            kotlinx.coroutines.delay(1000L)
+                            leadInSec -= 1
+                        }
+                        if (remainingSec == targetSec) {
+                            audioHelper.playGoSignal()
+                        }
                         while (remainingSec > 0) {
                             kotlinx.coroutines.delay(1000L)
                             remainingSec -= 1
+                            if (remainingSec in 1..3) {
+                                audioHelper.playCountdownTick(remainingSec)
+                            }
                         }
                         isTimerRunning = false
-                        runCatching {
-                            ToneGenerator(AudioManager.STREAM_NOTIFICATION, 85)
-                                .startTone(ToneGenerator.TONE_PROP_ACK, 300)
-                        }
+                        audioHelper.playDoneSignal()
                     }
                 }
 
@@ -703,9 +722,13 @@ private fun WeightAndRepControls(
                     modifier = Modifier.padding(10.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    Text("HOLD TIMER", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
                     Text(
-                        text = formatSeconds(remainingSec),
+                        text = if (leadInSec > 0 && isTimerRunning) "GET READY" else "HOLD TIMER",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = if (leadInSec > 0 && isTimerRunning) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.primary
+                    )
+                    Text(
+                        text = if (leadInSec > 0 && isTimerRunning) "$leadInSec" else formatSeconds(remainingSec),
                         style = MaterialTheme.typography.headlineSmall,
                         fontWeight = FontWeight.Bold
                     )
@@ -717,6 +740,7 @@ private fun WeightAndRepControls(
                         FilledTonalButton(
                             onClick = {
                                 isTimerRunning = false
+                                leadInSec = 0
                                 onAdjustDuration(-5)
                             },
                             contentPadding = PaddingValues(horizontal = 4.dp, vertical = 4.dp),
@@ -725,6 +749,7 @@ private fun WeightAndRepControls(
                         FilledTonalButton(
                             onClick = {
                                 isTimerRunning = false
+                                leadInSec = 0
                                 onAdjustDuration(5)
                             },
                             contentPadding = PaddingValues(horizontal = 4.dp, vertical = 4.dp),
@@ -738,7 +763,10 @@ private fun WeightAndRepControls(
                     ) {
                         Button(
                             onClick = {
-                                if (remainingSec <= 0) remainingSec = targetSec
+                                if (!isTimerRunning) {
+                                    if (remainingSec <= 0) remainingSec = targetSec
+                                    if (remainingSec == targetSec) leadInSec = 5
+                                }
                                 isTimerRunning = !isTimerRunning
                             },
                             contentPadding = PaddingValues(horizontal = 6.dp, vertical = 4.dp),
@@ -755,6 +783,7 @@ private fun WeightAndRepControls(
                         FilledTonalButton(
                             onClick = {
                                 isTimerRunning = false
+                                leadInSec = 0
                                 remainingSec = targetSec
                             },
                             contentPadding = PaddingValues(horizontal = 4.dp, vertical = 4.dp)

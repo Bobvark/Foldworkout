@@ -169,7 +169,14 @@ class WorkoutViewModel(application: Application) : AndroidViewModel(application)
             val todayEpoch = LocalDate.now().toEpochDay()
             val available = db.exerciseBaselineDao().getAvailableStrengthExercises(todayEpoch)
             val allConflicts = db.conflictDao().getAll()
-            val (a, b) = WorkoutGenerator.generateCircuits(available, allConflicts)
+            val currentMuscles = (_session.value.circuitA + _session.value.circuitB)
+                .map { it.muscleGroup }
+                .toSet()
+            val (a, b) = WorkoutGenerator.generateCircuits(
+                available = available,
+                conflicts = allConflicts,
+                recentlyWorkedMuscles = currentMuscles
+            )
             val cardio = CardioGenerator.generateRandomPlan()
 
             persistPlannedWorkout(a, b, cardio, "LOCAL")
@@ -491,7 +498,14 @@ class WorkoutViewModel(application: Application) : AndroidViewModel(application)
             } else {
                 val todayEpoch = LocalDate.now().toEpochDay()
                 val available = db.exerciseBaselineDao().getAvailableStrengthExercises(todayEpoch)
-                val (nextA, nextB) = WorkoutGenerator.generateCircuits(available, allConflicts)
+                val workedTodayMuscles = (state.circuitA + state.circuitB)
+                    .map { it.muscleGroup }
+                    .toSet()
+                val (nextA, nextB) = WorkoutGenerator.generateCircuits(
+                    available = available,
+                    conflicts = allConflicts,
+                    recentlyWorkedMuscles = workedTodayMuscles
+                )
                 val nextCardio = CardioGenerator.generateRandomPlan()
                 persistPlannedWorkout(nextA, nextB, nextCardio, "LOCAL")
                 val msg = if (key.isNotBlank()) {

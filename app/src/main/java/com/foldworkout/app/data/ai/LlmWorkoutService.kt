@@ -98,10 +98,17 @@ class LlmWorkoutService {
             }
         }
         val conflictList = conflicts.map { "${it.exerciseA} <-> ${it.exerciseB}" }
+        val latestDate = recentLogs.maxOfOrNull { it.date }
+        val lastSessionExercises = recentLogs.filter { it.date == latestDate }.map { it.exerciseName }.toSet()
+        val lastSessionMuscles = baselines
+            .filter { it.exerciseName in lastSessionExercises && it.muscleGroup != "Cardio" }
+            .map { it.muscleGroup }
+            .distinct()
 
         val payload = buildJsonObject {
             put("today", JsonPrimitive(today.toString()))
             put("recentLogs2Weeks", JsonArray(compactLogs))
+            put("avoidOrDeprioritizeMusclesWorkedLastSession", JsonArray(lastSessionMuscles.map { JsonPrimitive(it) }))
             put("availableExercises", JsonArray(available))
             put("conflictPairsNeverPairInSameCircuit", JsonArray(conflictList.map { JsonPrimitive(it) }))
             put("blacklistedExercises", JsonArray(blacklisted.map { JsonPrimitive(it) }))
@@ -114,10 +121,11 @@ class LlmWorkoutService {
             Rules:
             1. Pick 3 exercises for circuitA and 3 exercises for circuitB from availableExercises (or close standard variations not in blacklist/skips).
             2. NEVER put two exercises from conflictPairsNeverPairInSameCircuit in the same circuit.
-            3. Use progressive overload or appropriate working weights (in lbs) and reps based on availableExercises and recentLogs2Weeks.
-            4. Pick 1 cardio machine from cardioMachines and build a structured interval plan (WARM_UP -> intervals -> COOL_DOWN).
-            5. KNEE-FRIENDLY RULE: If machineName is "Treadmill (with incline)", cap SPRINT/JOG intervals to <= 45 seconds paired with WALK/RECOVERY incline intervals.
-            6. Output exact JSON schema:
+            3. MUSCLE ROTATION RULE: Prioritize muscle groups NOT in avoidOrDeprioritizeMusclesWorkedLastSession so tomorrow hits fresh muscles.
+            4. Use progressive overload or appropriate working weights (in lbs) and reps based on availableExercises and recentLogs2Weeks.
+            5. Pick 1 cardio machine from cardioMachines and build a structured interval plan (WARM_UP -> intervals -> COOL_DOWN).
+            6. KNEE-FRIENDLY RULE: If machineName is "Treadmill (with incline)", cap SPRINT/JOG intervals to <= 45 seconds paired with WALK/RECOVERY incline intervals.
+            7. Output exact JSON schema:
             {
               "circuitA": [{"exerciseName":"...","muscleGroup":"...","equipment":"...","weightLbs":0.0,"reps":10,"isBodyweight":false,"isTimeBased":false,"durationSeconds":0}],
               "circuitB": [...3 items...],

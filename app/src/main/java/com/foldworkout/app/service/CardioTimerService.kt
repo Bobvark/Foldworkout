@@ -113,7 +113,7 @@ class CardioTimerService : Service(), TextToSpeech.OnInitListener {
         createNotificationChannel()
         tts = TextToSpeech(this, this)
         toneGenerator = runCatching {
-            ToneGenerator(AudioManager.STREAM_NOTIFICATION, 80)
+            ToneGenerator(AudioManager.STREAM_MUSIC, 100)
         }.getOrNull()
     }
 

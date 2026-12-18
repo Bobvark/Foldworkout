@@ -28,16 +28,25 @@ object WorkoutGenerator {
     fun generateCircuits(
         available: List<ExerciseBaselineEntity>,
         conflicts: List<ConflictPairEntity>,
+        recentlyWorkedMuscles: Set<String> = emptySet(),
         random: Random = Random.Default
     ): Pair<List<CircuitExercisePlan>, List<CircuitExercisePlan>> {
         val conflictSet = toConflictSet(conflicts)
         val pool = available.shuffled(random)
 
+        val allMuscles = listOf("Chest", "Back", "Legs", "Shoulders", "Arms", "Core")
+        val fresh = allMuscles.filter { m -> recentlyWorkedMuscles.none { it.equals(m, ignoreCase = true) } }.shuffled(random)
+        val recent = allMuscles.filter { m -> recentlyWorkedMuscles.any { it.equals(m, ignoreCase = true) } }.shuffled(random)
+        val ordered = fresh + recent
+
+        val circuitAMuscles = ordered.take(3)
+        val circuitBMuscles = ordered.drop(3).take(3).ifEmpty { ordered.take(3) }
+
         val circuitA = pickCircuit(
             pool = pool,
             excludeNames = emptySet(),
             conflictSet = conflictSet,
-            preferredMuscles = listOf("Chest", "Back", "Legs")
+            preferredMuscles = circuitAMuscles
         )
         val usedInA = circuitA.map { it.exerciseName }.toSet()
 
@@ -45,7 +54,7 @@ object WorkoutGenerator {
             pool = pool,
             excludeNames = usedInA,
             conflictSet = conflictSet,
-            preferredMuscles = listOf("Shoulders", "Arms", "Core")
+            preferredMuscles = circuitBMuscles
         )
 
         return circuitA.map { it.toPlan() } to circuitB.map { it.toPlan() }
