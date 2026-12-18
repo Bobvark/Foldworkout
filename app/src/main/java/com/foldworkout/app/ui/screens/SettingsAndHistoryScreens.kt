@@ -2,6 +2,8 @@ package com.foldworkout.app.ui.screens
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.health.connect.client.PermissionController
+import com.foldworkout.app.data.health.HealthConnectManager
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -62,6 +64,15 @@ fun SettingsScreen(
     val claudeKey by viewModel.claudeKey.collectAsState()
     val conflicts by viewModel.conflicts.collectAsState()
     val baselines by viewModel.baselines.collectAsState()
+    val hcAvailable by viewModel.healthConnectAvailable.collectAsState()
+    val hcGranted by viewModel.healthConnectGranted.collectAsState()
+    val watchBpm by viewModel.watchHeartRateBpm.collectAsState()
+
+    val hcPermissionLauncher = rememberLauncherForActivityResult(
+        contract = PermissionController.createRequestPermissionResultContract()
+    ) { _ ->
+        viewModel.refreshHealthConnectStatus()
+    }
 
     var geminiInput by remember(geminiKey) { mutableStateOf(geminiKey) }
     var claudeInput by remember(claudeKey) { mutableStateOf(claudeKey) }
@@ -159,6 +170,27 @@ fun SettingsScreen(
                 checked = currentSettings.monthlyBackupReminder,
                 onCheckedChange = { viewModel.updateSettings(monthlyBackupReminder = it) }
             )
+        }
+
+        HorizontalDivider()
+
+        Text("Google Health & Samsung Health (Health Connect)", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+        Text(
+            text = when {
+                !hcAvailable -> "Health Connect not available on this device."
+                hcGranted -> "Connected • Syncs workouts to Google/Samsung Health" + (watchBpm?.let { " • Watch: $it BPM" } ?: "")
+                else -> "Connect to sync workouts and read Pixel Watch heart rate."
+            },
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        if (hcAvailable && !hcGranted) {
+            Button(
+                onClick = { hcPermissionLauncher.launch(HealthConnectManager.PERMISSIONS) },
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text("Connect Health Connect / Pixel Watch")
+            }
         }
 
         HorizontalDivider()

@@ -11,5 +11,6 @@ data class AppSettingsEntity(
     val ttsEnabled: Boolean = true,
     val beepCuesEnabled: Boolean = true,
     val lastBackupEpochMs: Long = 0L,
-    val csvSeeded: Boolean = false
+    val csvSeeded: Boolean = false,
+    val cardioTargetSeconds: Int = 600
 )

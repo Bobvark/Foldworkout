@@ -75,6 +75,7 @@ dependencies {
     implementation(libs.androidx.work.runtime.ktx)
     implementation(libs.androidx.security.crypto)
     implementation(libs.androidx.media)
+    implementation(libs.androidx.health.connect)
 
     implementation(libs.coil.compose)
     implementation(libs.coil.gif)

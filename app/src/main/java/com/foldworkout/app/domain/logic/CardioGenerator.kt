@@ -8,26 +8,36 @@ import kotlin.random.Random
 
 object CardioGenerator {
 
-    fun generateRandomPlan(random: Random = Random.Default): CardioPlan {
+    fun generateRandomPlan(
+        targetDurationSeconds: Int = 600,
+        random: Random = Random.Default
+    ): CardioPlan {
         val machines = CardioMachine.entries
         val machine = machines[random.nextInt(machines.size)]
-        return generatePlanForMachine(machine)
+        return generatePlanForMachine(machine, targetDurationSeconds)
     }
 
-    fun generatePlanForMachine(machine: CardioMachine): CardioPlan {
+    fun generatePlanForMachine(
+        machine: CardioMachine,
+        targetDurationSeconds: Int = 600
+    ): CardioPlan {
+        val target = targetDurationSeconds.coerceIn(300, 1800)
         val intervals = when (machine) {
-            CardioMachine.TREADMILL -> buildTreadmillKneeFriendlyIntervals()
-            CardioMachine.PRECOR_ELLIPTICAL -> buildEllipticalIntervals()
-            CardioMachine.STATIONARY_BIKE -> buildBikeIntervals()
-            CardioMachine.MAXICLIMBER_XL -> buildMaxiClimberIntervals()
-            CardioMachine.ROWING_MACHINE -> buildRowingIntervals()
-            CardioMachine.BOWFLEX_MAX_TRAINER -> buildBowflexIntervals()
+            CardioMachine.TREADMILL -> buildTreadmillKneeFriendlyIntervals(target)
+            CardioMachine.PRECOR_ELLIPTICAL -> buildEllipticalIntervals(target)
+            CardioMachine.STATIONARY_BIKE -> buildBikeIntervals(target)
+            CardioMachine.MAXICLIMBER_XL -> buildMaxiClimberIntervals(target)
+            CardioMachine.ROWING_MACHINE -> buildRowingIntervals(target)
+            CardioMachine.BOWFLEX_MAX_TRAINER -> buildBowflexIntervals(target)
+            CardioMachine.JUMP_ROPE -> buildJumpRopeIntervals(target)
+            CardioMachine.PUNCHING_BAG -> buildPunchingBagIntervals(target)
         }
         val total = intervals.sumOf { it.durationSeconds }
-        val note = if (machine == CardioMachine.TREADMILL) {
-            "Knee-Friendly Rule: Sprints capped at 30s bursts paired with incline power-walking."
-        } else {
-            "Low-impact structured interval finisher."
+        val note = when (machine) {
+            CardioMachine.TREADMILL -> "Knee-Friendly Rule: Sprints capped at 30s bursts paired with incline power-walking."
+            CardioMachine.PUNCHING_BAG -> "Hands up, stay light on your feet. Breathe out on every punch."
+            CardioMachine.JUMP_ROPE -> "Soft knees, small jumps on balls of feet."
+            else -> "Low-impact structured interval finisher."
         }
         return CardioPlan(
             machineName = machine.displayName,
@@ -37,11 +47,19 @@ object CardioGenerator {
         )
     }
 
-    private fun buildTreadmillKneeFriendlyIntervals(): List<CardioInterval> {
+    private fun roundsFor(targetSeconds: Int, warmupCoolDownSec: Int, roundSec: Int, minRounds: Int = 2, maxRounds: Int = 8): Int {
+        val workBudget = (targetSeconds - warmupCoolDownSec).coerceAtLeast(roundSec * minRounds)
+        return (workBudget / roundSec).coerceIn(minRounds, maxRounds)
+    }
+
+    private fun buildTreadmillKneeFriendlyIntervals(targetSec: Int): List<CardioInterval> {
+        val warmup = 120
+        val cooldown = 120
+        val rounds = roundsFor(targetSec, warmup + cooldown, 180)
         val list = mutableListOf(
-            CardioInterval("Warm-Up Walk", CardioPhase.WARM_UP, 180, speedCue = "3.0 mph", inclineCue = "2%")
+            CardioInterval("Warm-Up Walk", CardioPhase.WARM_UP, warmup, speedCue = "3.0 mph", inclineCue = "2%")
         )
-        repeat(6) { round ->
+        repeat(rounds) { round ->
             list.add(
                 CardioInterval(
                     label = "Power Incline Walk ${round + 1}",
@@ -70,15 +88,18 @@ object CardioGenerator {
                 )
             )
         }
-        list.add(CardioInterval("Cool-Down Walk", CardioPhase.COOL_DOWN, 180, speedCue = "2.5 mph", inclineCue = "0%"))
+        list.add(CardioInterval("Cool-Down Walk", CardioPhase.COOL_DOWN, cooldown, speedCue = "2.5 mph", inclineCue = "0%"))
         return list
     }
 
-    private fun buildEllipticalIntervals(): List<CardioInterval> {
+    private fun buildEllipticalIntervals(targetSec: Int): List<CardioInterval> {
+        val warmup = 120
+        val cooldown = 120
+        val rounds = roundsFor(targetSec, warmup + cooldown, 210)
         val list = mutableListOf(
-            CardioInterval("Warm-Up Stride", CardioPhase.WARM_UP, 180, speedCue = "55 RPM", inclineCue = "4", resistanceCue = "4")
+            CardioInterval("Warm-Up Stride", CardioPhase.WARM_UP, warmup, speedCue = "55 RPM", inclineCue = "4", resistanceCue = "4")
         )
-        repeat(5) { round ->
+        repeat(rounds) { round ->
             list.add(
                 CardioInterval(
                     label = "Incline Climb ${round + 1}",
@@ -110,15 +131,18 @@ object CardioGenerator {
                 )
             )
         }
-        list.add(CardioInterval("Cool-Down Glide", CardioPhase.COOL_DOWN, 180, speedCue = "45 RPM", inclineCue = "2", resistanceCue = "3"))
+        list.add(CardioInterval("Cool-Down Glide", CardioPhase.COOL_DOWN, cooldown, speedCue = "45 RPM", inclineCue = "2", resistanceCue = "3"))
         return list
     }
 
-    private fun buildBikeIntervals(): List<CardioInterval> {
+    private fun buildBikeIntervals(targetSec: Int): List<CardioInterval> {
+        val warmup = 120
+        val cooldown = 120
+        val rounds = roundsFor(targetSec, warmup + cooldown, 150)
         val list = mutableListOf(
-            CardioInterval("Warm-Up Spin", CardioPhase.WARM_UP, 180, speedCue = "75 RPM", resistanceCue = "3")
+            CardioInterval("Warm-Up Spin", CardioPhase.WARM_UP, warmup, speedCue = "75 RPM", resistanceCue = "3")
         )
-        repeat(6) { round ->
+        repeat(rounds) { round ->
             list.add(
                 CardioInterval(
                     label = "Heavy Climb ${round + 1}",
@@ -147,15 +171,18 @@ object CardioGenerator {
                 )
             )
         }
-        list.add(CardioInterval("Cool-Down Spin", CardioPhase.COOL_DOWN, 180, speedCue = "60 RPM", resistanceCue = "2"))
+        list.add(CardioInterval("Cool-Down Spin", CardioPhase.COOL_DOWN, cooldown, speedCue = "60 RPM", resistanceCue = "2"))
         return list
     }
 
-    private fun buildMaxiClimberIntervals(): List<CardioInterval> {
+    private fun buildMaxiClimberIntervals(targetSec: Int): List<CardioInterval> {
+        val warmup = 90
+        val cooldown = 90
+        val rounds = roundsFor(targetSec, warmup + cooldown, 120)
         val list = mutableListOf(
-            CardioInterval("Warm-Up Climb", CardioPhase.WARM_UP, 120, speedCue = "Steady full strokes • 45 SPM")
+            CardioInterval("Warm-Up Climb", CardioPhase.WARM_UP, warmup, speedCue = "Steady full strokes • 45 SPM")
         )
-        repeat(6) { round ->
+        repeat(rounds) { round ->
             list.add(
                 CardioInterval(
                     label = "Power Climb ${round + 1}",
@@ -181,15 +208,18 @@ object CardioGenerator {
                 )
             )
         }
-        list.add(CardioInterval("Cool-Down Climb", CardioPhase.COOL_DOWN, 120, speedCue = "Easy full strokes • 35 SPM"))
+        list.add(CardioInterval("Cool-Down Climb", CardioPhase.COOL_DOWN, cooldown, speedCue = "Easy full strokes • 35 SPM"))
         return list
     }
 
-    private fun buildRowingIntervals(): List<CardioInterval> {
+    private fun buildRowingIntervals(targetSec: Int): List<CardioInterval> {
+        val warmup = 120
+        val cooldown = 120
+        val rounds = roundsFor(targetSec, warmup + cooldown, 180)
         val list = mutableListOf(
-            CardioInterval("Warm-Up Row", CardioPhase.WARM_UP, 180, speedCue = "20 SPM", resistanceCue = "Damper 4")
+            CardioInterval("Warm-Up Row", CardioPhase.WARM_UP, warmup, speedCue = "20 SPM", resistanceCue = "Damper 4")
         )
-        repeat(5) { round ->
+        repeat(rounds) { round ->
             list.add(
                 CardioInterval(
                     label = "Tempo Row ${round + 1}",
@@ -218,15 +248,18 @@ object CardioGenerator {
                 )
             )
         }
-        list.add(CardioInterval("Cool-Down Row", CardioPhase.COOL_DOWN, 150, speedCue = "18 SPM", resistanceCue = "Damper 3"))
+        list.add(CardioInterval("Cool-Down Row", CardioPhase.COOL_DOWN, cooldown, speedCue = "18 SPM", resistanceCue = "Damper 3"))
         return list
     }
 
-    private fun buildBowflexIntervals(): List<CardioInterval> {
+    private fun buildBowflexIntervals(targetSec: Int): List<CardioInterval> {
+        val warmup = 120
+        val cooldown = 120
+        val rounds = roundsFor(targetSec, warmup + cooldown, 80, minRounds = 3, maxRounds = 10)
         val list = mutableListOf(
-            CardioInterval("Warm-Up Step", CardioPhase.WARM_UP, 180, speedCue = "Low burn rate", resistanceCue = "Level 3")
+            CardioInterval("Warm-Up Step", CardioPhase.WARM_UP, warmup, speedCue = "Low burn rate", resistanceCue = "Level 3")
         )
-        repeat(7) { round ->
+        repeat(rounds) { round ->
             list.add(
                 CardioInterval(
                     label = "Max Burn Sprint ${round + 1}",
@@ -246,7 +279,88 @@ object CardioGenerator {
                 )
             )
         }
-        list.add(CardioInterval("Cool-Down Step", CardioPhase.COOL_DOWN, 150, speedCue = "Easy pace", resistanceCue = "Level 2"))
+        list.add(CardioInterval("Cool-Down Step", CardioPhase.COOL_DOWN, cooldown, speedCue = "Easy pace", resistanceCue = "Level 2"))
+        return list
+    }
+
+    private fun buildJumpRopeIntervals(targetSec: Int): List<CardioInterval> {
+        val warmup = 90
+        val cooldown = 60
+        val rounds = roundsFor(targetSec, warmup + cooldown, 90, minRounds = 2, maxRounds = 10)
+        val list = mutableListOf(
+            CardioInterval("Warm-Up Bounce", CardioPhase.WARM_UP, warmup, speedCue = "Light two-foot bounce")
+        )
+        repeat(rounds) { round ->
+            list.add(
+                CardioInterval(
+                    label = "Boxer Step ${round + 1}",
+                    phase = CardioPhase.JOG,
+                    durationSeconds = 40,
+                    speedCue = "Alternating feet • steady rhythm"
+                )
+            )
+            list.add(
+                CardioInterval(
+                    label = "Fast Skip ${round + 1}",
+                    phase = CardioPhase.SPRINT,
+                    durationSeconds = 20,
+                    speedCue = "Quick wrists • fast pace"
+                )
+            )
+            list.add(
+                CardioInterval(
+                    label = "Rest / Shakeout ${round + 1}",
+                    phase = CardioPhase.RECOVERY,
+                    durationSeconds = 30,
+                    speedCue = "Deep breaths • march in place"
+                )
+            )
+        }
+        list.add(CardioInterval("Cool-Down Stretch", CardioPhase.COOL_DOWN, cooldown, speedCue = "Calf & shoulder stretch"))
+        return list
+    }
+
+    private fun buildPunchingBagIntervals(targetSec: Int): List<CardioInterval> {
+        val warmup = 90
+        val cooldown = 60
+        val rounds = roundsFor(targetSec, warmup + cooldown, 120, minRounds = 2, maxRounds = 8)
+        val combos = listOf(
+            "Jab - Cross - Hook",
+            "Double Jab - Cross",
+            "Jab - Cross - Uppercut - Hook",
+            "Body Shots & Hooks"
+        )
+        val list = mutableListOf(
+            CardioInterval("Warm-Up Shadowbox", CardioPhase.WARM_UP, warmup, speedCue = "Light footwork & loose jabs")
+        )
+        repeat(rounds) { round ->
+            val combo = combos[round % combos.size]
+            list.add(
+                CardioInterval(
+                    label = "Bag Round ${round + 1}: $combo",
+                    phase = CardioPhase.CLIMB,
+                    durationSeconds = 60,
+                    speedCue = "$combo • steady power"
+                )
+            )
+            list.add(
+                CardioInterval(
+                    label = "Speed Flurry ${round + 1}",
+                    phase = CardioPhase.SPRINT,
+                    durationSeconds = 20,
+                    speedCue = "Non-stop fast 1-2s"
+                )
+            )
+            list.add(
+                CardioInterval(
+                    label = "Active Rest ${round + 1}",
+                    phase = CardioPhase.RECOVERY,
+                    durationSeconds = 40,
+                    speedCue = "Hands up • circle the bag"
+                )
+            )
+        }
+        list.add(CardioInterval("Cool-Down Shadowbox", CardioPhase.COOL_DOWN, cooldown, speedCue = "Slow breathing & arm shakeout"))
         return list
     }
 

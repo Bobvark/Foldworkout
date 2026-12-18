@@ -20,7 +20,9 @@ enum class CardioMachine(val displayName: String, val shortName: String) {
     MAXICLIMBER_XL("MaxiClimber XL", "MaxiClimber XL"),
     ROWING_MACHINE("Rowing Machine", "Rowing Machine"),
     BOWFLEX_MAX_TRAINER("Bowflex Max Trainer (Stair Climber)", "Bowflex Max Trainer"),
-    TREADMILL("Treadmill (with incline)", "Treadmill")
+    TREADMILL("Treadmill (with incline)", "Treadmill"),
+    JUMP_ROPE("Jump Rope", "Jump Rope"),
+    PUNCHING_BAG("Punching Bag", "Punching Bag")
 }
 
 @Serializable

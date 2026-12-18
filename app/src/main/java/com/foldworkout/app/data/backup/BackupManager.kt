@@ -72,7 +72,8 @@ data class BackupSettingsDto(
     val ttsEnabled: Boolean = true,
     val beepCuesEnabled: Boolean = true,
     val lastBackupEpochMs: Long = 0L,
-    val csvSeeded: Boolean = false
+    val csvSeeded: Boolean = false,
+    val cardioTargetSeconds: Int = 600
 )
 
 @Serializable
@@ -148,7 +149,8 @@ class BackupManager(
                     ttsEnabled = it.ttsEnabled,
                     beepCuesEnabled = it.beepCuesEnabled,
                     lastBackupEpochMs = System.currentTimeMillis(),
-                    csvSeeded = it.csvSeeded
+                    csvSeeded = it.csvSeeded,
+                    cardioTargetSeconds = it.cardioTargetSeconds
                 )
             }
 
@@ -273,7 +275,8 @@ class BackupManager(
                         ttsEnabled = it.ttsEnabled,
                         beepCuesEnabled = it.beepCuesEnabled,
                         lastBackupEpochMs = it.lastBackupEpochMs,
-                        csvSeeded = it.csvSeeded
+                        csvSeeded = it.csvSeeded,
+                        cardioTargetSeconds = it.cardioTargetSeconds
                     )
                 )
             }

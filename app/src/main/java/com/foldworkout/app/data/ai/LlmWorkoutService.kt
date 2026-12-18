@@ -50,11 +50,12 @@ class LlmWorkoutService {
         apiKey: String,
         recentLogs: List<WorkoutLogEntity>,
         baselines: List<ExerciseBaselineEntity>,
-        conflicts: List<ConflictPairEntity>
+        conflicts: List<ConflictPairEntity>,
+        targetCardioSeconds: Int = 600
     ): Result<AiNextWorkoutResponse> = withContext(Dispatchers.IO) {
         runCatching {
             require(apiKey.isNotBlank()) { "Missing API key for $provider" }
-            val prompt = buildPrompt(recentLogs, baselines, conflicts)
+            val prompt = buildPrompt(recentLogs, baselines, conflicts, targetCardioSeconds)
             val rawText = if (provider.equals("CLAUDE", ignoreCase = true)) {
                 callClaude(apiKey, prompt)
             } else {
@@ -72,7 +73,8 @@ class LlmWorkoutService {
     private fun buildPrompt(
         recentLogs: List<WorkoutLogEntity>,
         baselines: List<ExerciseBaselineEntity>,
-        conflicts: List<ConflictPairEntity>
+        conflicts: List<ConflictPairEntity>,
+        targetCardioSeconds: Int
     ): String {
         val today = LocalDate.now()
         val todayEpoch = today.toEpochDay()
@@ -113,6 +115,7 @@ class LlmWorkoutService {
             put("conflictPairsNeverPairInSameCircuit", JsonArray(conflictList.map { JsonPrimitive(it) }))
             put("blacklistedExercises", JsonArray(blacklisted.map { JsonPrimitive(it) }))
             put("injurySkippedExercises", JsonArray(activeSkips.map { JsonPrimitive(it) }))
+            put("cardioTargetDurationSeconds", JsonPrimitive(targetCardioSeconds))
             put("cardioMachines", JsonArray(CardioMachine.entries.map { JsonPrimitive(it.displayName) }))
         }
 
@@ -123,7 +126,7 @@ class LlmWorkoutService {
             2. NEVER put two exercises from conflictPairsNeverPairInSameCircuit in the same circuit.
             3. MUSCLE ROTATION RULE: Prioritize muscle groups NOT in avoidOrDeprioritizeMusclesWorkedLastSession so tomorrow hits fresh muscles.
             4. Use progressive overload or appropriate working weights (in lbs) and reps based on availableExercises and recentLogs2Weeks.
-            5. Pick 1 cardio machine from cardioMachines and build a structured interval plan (WARM_UP -> intervals -> COOL_DOWN). For MaxiClimber XL, leave resistanceCue empty and specify stroke type & speed (SPM) in speedCue.
+            5. Pick 1 cardio machine from cardioMachines and build a structured interval plan (WARM_UP -> intervals -> COOL_DOWN) totaling roughly cardioTargetDurationSeconds seconds so the user progresses gradually. For MaxiClimber XL, leave resistanceCue empty and specify stroke type & speed (SPM) in speedCue.
             6. KNEE-FRIENDLY RULE: If machineName is "Treadmill (with incline)", cap SPRINT/JOG intervals to <= 45 seconds paired with WALK/RECOVERY incline intervals.
             7. Output exact JSON schema:
             {

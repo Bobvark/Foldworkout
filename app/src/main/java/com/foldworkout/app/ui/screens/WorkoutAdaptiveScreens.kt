@@ -104,6 +104,7 @@ fun WorkoutAdaptiveRoot(
     var pickerTarget by remember { mutableStateOf<Pair<Char, Int>?>(null) }
 
     val baselines by viewModel.baselines.collectAsState()
+    val watchBpm by viewModel.watchHeartRateBpm.collectAsState()
     val currentExercise = session.currentExercise
 
     if (pickerTarget != null) {
@@ -192,10 +193,12 @@ fun WorkoutAdaptiveRoot(
                     ExpandedCardioTwoPane(
                         session = session,
                         cardioTimer = cardioTimer,
+                        watchBpm = watchBpm,
                         onStart = { viewModel.startCardioTimer() },
                         onTogglePause = { viewModel.toggleCardioPause() },
                         onNext = { viewModel.nextCardioInterval() },
                         onReroll = { viewModel.rerollCardioMachine() },
+                        onQuitEarly = { viewModel.quitCardioEarlyAndSave() },
                         onSkipCardio = { viewModel.skipCardioAndFinish() },
                         onFinishWorkout = { viewModel.finishWorkout(cardioCompleted = true) }
                     )
@@ -203,10 +206,12 @@ fun WorkoutAdaptiveRoot(
                     CompactCardioScreen(
                         session = session,
                         cardioTimer = cardioTimer,
+                        watchBpm = watchBpm,
                         onStart = { viewModel.startCardioTimer() },
                         onTogglePause = { viewModel.toggleCardioPause() },
                         onNext = { viewModel.nextCardioInterval() },
                         onReroll = { viewModel.rerollCardioMachine() },
+                        onQuitEarly = { viewModel.quitCardioEarlyAndSave() },
                         onSkipCardio = { viewModel.skipCardioAndFinish() },
                         onFinishWorkout = { viewModel.finishWorkout(cardioCompleted = true) }
                     )
@@ -214,9 +219,10 @@ fun WorkoutAdaptiveRoot(
             }
 
             isExpandedWidth -> {
-                ExpandedStrengthTwoPane(
+                    ExpandedStrengthTwoPane(
                     session = session,
                     viewModel = viewModel,
+                    watchBpm = watchBpm,
                     onCantPairClick = { showCantPairDialog = true },
                     onSkipClick = { showSkipDialog = true },
                     onBlacklistClick = { showBlacklistDialog = true },
@@ -228,6 +234,7 @@ fun WorkoutAdaptiveRoot(
                 CompactStrengthCoverScreen(
                     session = session,
                     viewModel = viewModel,
+                    watchBpm = watchBpm,
                     onCantPairClick = { showCantPairDialog = true },
                     onSkipClick = { showSkipDialog = true },
                     onBlacklistClick = { showBlacklistDialog = true },
@@ -243,6 +250,7 @@ fun WorkoutAdaptiveRoot(
 private fun CompactStrengthCoverScreen(
     session: ActiveSessionState,
     viewModel: WorkoutViewModel,
+    watchBpm: Long?,
     onCantPairClick: () -> Unit,
     onSkipClick: () -> Unit,
     onBlacklistClick: () -> Unit,
@@ -258,7 +266,7 @@ private fun CompactStrengthCoverScreen(
             .padding(horizontal = 12.dp, vertical = 8.dp)
     ) {
         // Sticky Round Indicator
-        StickyRoundBanner(session = session)
+        StickyRoundBanner(session = session, watchBpm = watchBpm)
 
         Spacer(modifier = Modifier.height(8.dp))
 
@@ -357,6 +365,7 @@ private fun CompactStrengthCoverScreen(
 private fun ExpandedStrengthTwoPane(
     session: ActiveSessionState,
     viewModel: WorkoutViewModel,
+    watchBpm: Long?,
     onCantPairClick: () -> Unit,
     onSkipClick: () -> Unit,
     onBlacklistClick: () -> Unit,
@@ -381,7 +390,7 @@ private fun ExpandedStrengthTwoPane(
                 .verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            StickyRoundBanner(session = session)
+            StickyRoundBanner(session = session, watchBpm = watchBpm)
 
             Text(
                 text = "Circuit ${session.activeCircuit} (Round ${session.currentRound}/3) • Hold to swap",
@@ -550,7 +559,7 @@ private fun ExpandedStrengthTwoPane(
 }
 
 @Composable
-private fun StickyRoundBanner(session: ActiveSessionState) {
+private fun StickyRoundBanner(session: ActiveSessionState, watchBpm: Long? = null) {
     Surface(
         shape = RoundedCornerShape(12.dp),
         color = MaterialTheme.colorScheme.surfaceVariant,
@@ -569,9 +578,9 @@ private fun StickyRoundBanner(session: ActiveSessionState) {
                     color = MaterialTheme.colorScheme.primary
                 )
                 Text(
-                    text = "Lift ${session.currentExerciseIndex + 1}/3 (${session.planSource})",
+                    text = (watchBpm?.let { "♥ $it BPM • " } ?: "") + "Lift ${session.currentExerciseIndex + 1}/3 (${session.planSource})",
                     style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = if (watchBpm != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
             Spacer(modifier = Modifier.height(6.dp))
@@ -904,10 +913,12 @@ private fun SplitScreenCardioStrip(
 private fun CompactCardioScreen(
     session: ActiveSessionState,
     cardioTimer: CardioTimerState,
+    watchBpm: Long?,
     onStart: () -> Unit,
     onTogglePause: () -> Unit,
     onNext: () -> Unit,
     onReroll: () -> Unit,
+    onQuitEarly: () -> Unit,
     onSkipCardio: () -> Unit,
     onFinishWorkout: () -> Unit
 ) {
@@ -940,7 +951,7 @@ private fun CompactCardioScreen(
             }
 
             Text(
-                text = session.cardioPlan.machineName,
+                text = session.cardioPlan.machineName + (watchBpm?.let { " • ♥ $it BPM" } ?: ""),
                 style = MaterialTheme.typography.headlineSmall,
                 fontWeight = FontWeight.Bold
             )
@@ -1034,6 +1045,15 @@ private fun CompactCardioScreen(
                 }
             }
 
+            if (cardioTimer.isActive && !cardioTimer.isCompleted) {
+                FilledTonalButton(
+                    onClick = onQuitEarly,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("Quit Early & Save Progress (${formatSeconds(cardioTimer.totalElapsedSeconds)})")
+                }
+            }
+
             OutlinedButton(
                 onClick = onSkipCardio,
                 modifier = Modifier.fillMaxWidth(),
@@ -1049,10 +1069,12 @@ private fun CompactCardioScreen(
 private fun ExpandedCardioTwoPane(
     session: ActiveSessionState,
     cardioTimer: CardioTimerState,
+    watchBpm: Long?,
     onStart: () -> Unit,
     onTogglePause: () -> Unit,
     onNext: () -> Unit,
     onReroll: () -> Unit,
+    onQuitEarly: () -> Unit,
     onSkipCardio: () -> Unit,
     onFinishWorkout: () -> Unit
 ) {
@@ -1079,7 +1101,7 @@ private fun ExpandedCardioTwoPane(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = session.cardioPlan.machineName,
+                        text = session.cardioPlan.machineName + (watchBpm?.let { " • ♥ $it BPM" } ?: ""),
                         style = MaterialTheme.typography.headlineSmall,
                         fontWeight = FontWeight.Bold,
                         modifier = Modifier.weight(1f)
@@ -1156,6 +1178,14 @@ private fun ExpandedCardioTwoPane(
                             Spacer(modifier = Modifier.width(6.dp))
                             Text("Next")
                         }
+                    }
+                }
+                if (cardioTimer.isActive && !cardioTimer.isCompleted) {
+                    FilledTonalButton(
+                        onClick = onQuitEarly,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Quit Early & Save Progress (${formatSeconds(cardioTimer.totalElapsedSeconds)})")
                     }
                 }
                 OutlinedButton(

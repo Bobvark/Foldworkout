@@ -4,11 +4,13 @@ import android.app.Application
 import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import androidx.health.connect.client.records.ExerciseSessionRecord
 import com.foldworkout.app.FoldWorkoutApp
 import com.foldworkout.app.data.ai.ApiKeyStore
 import com.foldworkout.app.data.ai.LlmWorkoutService
 import com.foldworkout.app.data.backup.BackupManager
 import com.foldworkout.app.data.backup.BackupReminderWorker
+import com.foldworkout.app.data.health.HealthConnectManager
 import com.foldworkout.app.data.local.entity.AppSettingsEntity
 import com.foldworkout.app.data.local.entity.ConflictPairEntity
 import com.foldworkout.app.data.local.entity.ExerciseBaselineEntity
@@ -27,6 +29,7 @@ import com.foldworkout.app.service.CardioTimerService
 import com.foldworkout.app.service.CardioTimerState
 import com.foldworkout.app.service.CardioTimerStateHolder
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -36,6 +39,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
+import java.time.Instant
 import java.time.LocalDate
 
 enum class WorkoutStage {
@@ -80,6 +84,8 @@ class WorkoutViewModel(application: Application) : AndroidViewModel(application)
     private val backupManager = BackupManager(application, db)
     private val apiKeyStore = ApiKeyStore(application)
     private val llmService = LlmWorkoutService()
+    private val healthConnectManager = HealthConnectManager(application)
+    private var sessionStartInstant: Instant = Instant.now()
 
     private val _session = MutableStateFlow(ActiveSessionState())
     val session: StateFlow<ActiveSessionState> = _session.asStateFlow()
@@ -108,9 +114,37 @@ class WorkoutViewModel(application: Application) : AndroidViewModel(application)
     private val _claudeKey = MutableStateFlow(apiKeyStore.getClaudeKey())
     val claudeKey: StateFlow<String> = _claudeKey.asStateFlow()
 
+    private val _healthConnectAvailable = MutableStateFlow(healthConnectManager.isAvailable())
+    val healthConnectAvailable: StateFlow<Boolean> = _healthConnectAvailable.asStateFlow()
+
+    private val _healthConnectGranted = MutableStateFlow(false)
+    val healthConnectGranted: StateFlow<Boolean> = _healthConnectGranted.asStateFlow()
+
+    private val _watchHeartRateBpm = MutableStateFlow<Long?>(null)
+    val watchHeartRateBpm: StateFlow<Long?> = _watchHeartRateBpm.asStateFlow()
+
     init {
         viewModelScope.launch {
             initializeAppData()
+            refreshHealthConnectStatus()
+        }
+        viewModelScope.launch {
+            while (true) {
+                if (_healthConnectGranted.value) {
+                    _watchHeartRateBpm.value = healthConnectManager.readLatestHeartRateBpm()
+                }
+                delay(15_000L)
+            }
+        }
+    }
+
+    fun refreshHealthConnectStatus() {
+        viewModelScope.launch {
+            _healthConnectAvailable.value = healthConnectManager.isAvailable()
+            _healthConnectGranted.value = healthConnectManager.hasAllPermissions()
+            if (_healthConnectGranted.value) {
+                _watchHeartRateBpm.value = healthConnectManager.readLatestHeartRateBpm()
+            }
         }
     }
 
@@ -166,6 +200,7 @@ class WorkoutViewModel(application: Application) : AndroidViewModel(application)
 
     fun regenerateLocalSession() {
         viewModelScope.launch {
+            sessionStartInstant = Instant.now()
             val todayEpoch = LocalDate.now().toEpochDay()
             val available = db.exerciseBaselineDao().getAvailableStrengthExercises(todayEpoch)
             val allConflicts = db.conflictDao().getAll()
@@ -177,7 +212,8 @@ class WorkoutViewModel(application: Application) : AndroidViewModel(application)
                 conflicts = allConflicts,
                 recentlyWorkedMuscles = currentMuscles
             )
-            val cardio = CardioGenerator.generateRandomPlan()
+            val targetCardioSec = db.appSettingsDao().get()?.cardioTargetSeconds ?: 600
+            val cardio = CardioGenerator.generateRandomPlan(targetDurationSeconds = targetCardioSec)
 
             persistPlannedWorkout(a, b, cardio, "LOCAL")
             CardioTimerStateHolder.reset()
@@ -402,10 +438,11 @@ class WorkoutViewModel(application: Application) : AndroidViewModel(application)
 
     fun rerollCardioMachine() {
         val current = _session.value.cardioPlan.machineName
-        var next = CardioGenerator.generateRandomPlan()
+        val targetSec = settings.value?.cardioTargetSeconds ?: 600
+        var next = CardioGenerator.generateRandomPlan(targetDurationSeconds = targetSec)
         repeat(4) {
             if (next.machineName == current) {
-                next = CardioGenerator.generateRandomPlan()
+                next = CardioGenerator.generateRandomPlan(targetDurationSeconds = targetSec)
             }
         }
         _session.value = _session.value.copy(cardioPlan = next)
@@ -433,12 +470,19 @@ class WorkoutViewModel(application: Application) : AndroidViewModel(application)
 
     fun skipCardioAndFinish() {
         CardioTimerService.sendAction(getApplication(), CardioTimerService.ACTION_SKIP)
-        finishWorkout(cardioCompleted = false)
+        finishWorkout(cardioCompleted = false, cardioElapsedOverride = 0)
     }
 
-    fun finishWorkout(cardioCompleted: Boolean = true) {
+    fun quitCardioEarlyAndSave() {
+        val elapsed = cardioTimerState.value.totalElapsedSeconds.coerceAtLeast(60)
+        CardioTimerService.sendAction(getApplication(), CardioTimerService.ACTION_SKIP)
+        finishWorkout(cardioCompleted = false, cardioElapsedOverride = elapsed)
+    }
+
+    fun finishWorkout(cardioCompleted: Boolean = true, cardioElapsedOverride: Int? = null) {
         val state = _session.value
         val today = LocalDate.now().toString()
+        val endInstant = Instant.now()
 
         viewModelScope.launch {
             _session.value = state.copy(
@@ -447,19 +491,44 @@ class WorkoutViewModel(application: Application) : AndroidViewModel(application)
                 statusMessage = "Saving workout & preparing next session..."
             )
 
-            if (cardioCompleted) {
-                val elapsed = cardioTimerState.value.totalElapsedSeconds
-                    .takeIf { it > 0 } ?: state.cardioPlan.totalDurationSeconds
+            val currentSettings = db.appSettingsDao().get() ?: AppSettingsEntity()
+            val loggedCardioSeconds = when {
+                cardioCompleted -> cardioTimerState.value.totalElapsedSeconds.takeIf { it > 0 }
+                    ?: state.cardioPlan.totalDurationSeconds
+                (cardioElapsedOverride ?: 0) > 0 -> cardioElapsedOverride!!
+                else -> 0
+            }
+
+            var nextCardioTarget = currentSettings.cardioTargetSeconds
+            if (loggedCardioSeconds > 0) {
                 db.workoutLogDao().insert(
                     WorkoutLogEntity(
                         date = today,
                         exerciseName = state.cardioPlan.machineName,
                         reps = 0,
                         weightLbs = 0.0,
-                        durationSeconds = elapsed,
-                        circuitLabel = "Cardio",
+                        durationSeconds = loggedCardioSeconds,
+                        circuitLabel = if (cardioCompleted) "Cardio" else "Cardio (Quit Early)",
                         roundNumber = 1
                     )
+                )
+                // Adaptive progression: remember how far the user made it and nudge +60s next time
+                nextCardioTarget = (loggedCardioSeconds + 60).coerceIn(300, 1800)
+                db.appSettingsDao().upsert(currentSettings.copy(cardioTargetSeconds = nextCardioTarget))
+            }
+
+            // Sync workout to Google Health / Samsung Health via Health Connect
+            if (_healthConnectGranted.value) {
+                val exType = if (loggedCardioSeconds > 0 && state.cardioPlan.machineName.contains("Punching Bag", true)) {
+                    ExerciseSessionRecord.EXERCISE_TYPE_BOXING
+                } else {
+                    ExerciseSessionRecord.EXERCISE_TYPE_STRENGTH_TRAINING
+                }
+                healthConnectManager.writeExerciseSession(
+                    title = "FoldWorkout (${state.cardioPlan.machineName})",
+                    startTime = sessionStartInstant,
+                    endTime = endInstant,
+                    exerciseType = exType
                 )
             }
 
@@ -478,7 +547,14 @@ class WorkoutViewModel(application: Application) : AndroidViewModel(application)
             val allConflicts = db.conflictDao().getAll()
 
             val aiResult = if (key.isNotBlank()) {
-                llmService.generateNextWorkout(provider, key, twoWeekLogs, allBaselines, allConflicts)
+                llmService.generateNextWorkout(
+                    provider = provider,
+                    apiKey = key,
+                    recentLogs = twoWeekLogs,
+                    baselines = allBaselines,
+                    conflicts = allConflicts,
+                    targetCardioSeconds = nextCardioTarget
+                )
             } else {
                 Result.failure(IllegalStateException("No API key configured"))
             }
@@ -506,7 +582,7 @@ class WorkoutViewModel(application: Application) : AndroidViewModel(application)
                     conflicts = allConflicts,
                     recentlyWorkedMuscles = workedTodayMuscles
                 )
-                val nextCardio = CardioGenerator.generateRandomPlan()
+                val nextCardio = CardioGenerator.generateRandomPlan(targetDurationSeconds = nextCardioTarget)
                 persistPlannedWorkout(nextA, nextB, nextCardio, "LOCAL")
                 val msg = if (key.isNotBlank()) {
                     "AI fallback to local generator: ${aiResult.exceptionOrNull()?.message}"
