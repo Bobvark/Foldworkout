@@ -490,64 +490,71 @@ private fun ExpandedStrengthTwoPane(
             }
         }
 
-        // Right Pane: Active Exercise GIF, Historical Baseline, Weight/Rep Arrows, Quick Actions
+        // Right Pane: Scrollable Exercise Details + Pinned Done Set button at bottom
         Column(
             modifier = Modifier
                 .weight(0.55f)
                 .fillMaxHeight()
-                .verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Text(
-                text = exercise.exerciseName,
-                style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.Bold
-            )
-
-            if (baseline != null) {
-                BaselineSummaryRow(baseline)
-            }
-
-            ExerciseMediaCard(
-                exerciseName = exercise.exerciseName,
-                media = media,
-                compactHeight = false,
-                gifHeight = 180.dp
-            )
-
-            WeightAndRepControls(
-                exercise = exercise,
-                onAdjustWeight = { viewModel.adjustWeight(it) },
-                onAdjustReps = { viewModel.adjustReps(it) },
-                onAdjustDuration = { viewModel.adjustDuration(it) }
-            )
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                OutlinedButton(onClick = onCantPairClick, modifier = Modifier.weight(1f)) {
-                    Icon(Icons.Default.LinkOff, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Text("Can't Pair")
+                Text(
+                    text = exercise.exerciseName,
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.Bold
+                )
+
+                if (baseline != null) {
+                    BaselineSummaryRow(baseline)
                 }
-                OutlinedButton(onClick = onSkipClick, modifier = Modifier.weight(1f)) {
-                    Icon(Icons.Default.Healing, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Text("Postpone 4 Wks", maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
-                OutlinedButton(onClick = onBlacklistClick, modifier = Modifier.weight(1f)) {
-                    Icon(Icons.Default.Block, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Text("Don't Have")
+
+                ExerciseMediaCard(
+                    exerciseName = exercise.exerciseName,
+                    media = media,
+                    compactHeight = false,
+                    gifHeight = 150.dp
+                )
+
+                WeightAndRepControls(
+                    exercise = exercise,
+                    onAdjustWeight = { viewModel.adjustWeight(it) },
+                    onAdjustReps = { viewModel.adjustReps(it) },
+                    onAdjustDuration = { viewModel.adjustDuration(it) }
+                )
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    OutlinedButton(onClick = onCantPairClick, modifier = Modifier.weight(1f)) {
+                        Icon(Icons.Default.LinkOff, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text("Can't Pair", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                    OutlinedButton(onClick = onSkipClick, modifier = Modifier.weight(1f)) {
+                        Icon(Icons.Default.Healing, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text("Postpone 4 Wks", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                    OutlinedButton(onClick = onBlacklistClick, modifier = Modifier.weight(1f)) {
+                        Icon(Icons.Default.Block, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text("Don't Have", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
                 }
             }
+
+            Spacer(modifier = Modifier.height(8.dp))
 
             Button(
                 onClick = { viewModel.completeCurrentSet() },
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(56.dp),
+                    .height(54.dp),
                 shape = RoundedCornerShape(14.dp)
             ) {
                 Icon(Icons.Default.CheckCircle, contentDescription = null)
