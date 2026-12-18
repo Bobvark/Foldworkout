@@ -1,0 +1,371 @@
+package com.foldworkout.app.ui.screens
+
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Restore
+import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material.icons.filled.VisibilityOff
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Tab
+import androidx.compose.material3.TabRow
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.unit.dp
+import com.foldworkout.app.data.local.entity.AppSettingsEntity
+import com.foldworkout.app.ui.viewmodel.WorkoutViewModel
+import java.time.LocalDate
+
+@Composable
+fun SettingsScreen(
+    viewModel: WorkoutViewModel,
+    modifier: Modifier = Modifier
+) {
+    val settings by viewModel.settings.collectAsState()
+    val currentSettings = settings ?: AppSettingsEntity()
+    val geminiKey by viewModel.geminiKey.collectAsState()
+    val claudeKey by viewModel.claudeKey.collectAsState()
+    val conflicts by viewModel.conflicts.collectAsState()
+    val baselines by viewModel.baselines.collectAsState()
+
+    var geminiInput by remember(geminiKey) { mutableStateOf(geminiKey) }
+    var claudeInput by remember(claudeKey) { mutableStateOf(claudeKey) }
+    var showGemini by remember { mutableStateOf(false) }
+    var showClaude by remember { mutableStateOf(false) }
+
+    val csvLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) viewModel.importFitbodCsv(uri)
+    }
+
+    val exportJsonLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/json")
+    ) { uri ->
+        if (uri != null) viewModel.exportBackup(uri, asZip = false)
+    }
+
+    val exportZipLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/zip")
+    ) { uri ->
+        if (uri != null) viewModel.exportBackup(uri, asZip = true)
+    }
+
+    val importBackupLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) viewModel.importBackup(uri)
+    }
+
+    val todayEpoch = LocalDate.now().toEpochDay()
+    val blacklisted = baselines.filter { it.isBlacklisted }
+    val skipped = baselines.filter { (it.skipUntilEpochDay ?: 0L) > todayEpoch }
+
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        Text("Data & Backup (SAF)", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+            Button(
+                onClick = { csvLauncher.launch(arrayOf("text/*", "text/csv", "application/csv")) },
+                modifier = Modifier.weight(1f)
+            ) {
+                Text("Import Fitbod CSV")
+            }
+            OutlinedButton(
+                onClick = { viewModel.regenerateLocalSession() },
+                modifier = Modifier.weight(1f)
+            ) {
+                Text("New Local Workout")
+            }
+        }
+
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+            OutlinedButton(
+                onClick = { exportJsonLauncher.launch("fold_workout_backup_${LocalDate.now()}.json") },
+                modifier = Modifier.weight(1f)
+            ) {
+                Text("Export .JSON")
+            }
+            OutlinedButton(
+                onClick = { exportZipLauncher.launch("fold_workout_backup_${LocalDate.now()}.zip") },
+                modifier = Modifier.weight(1f)
+            ) {
+                Text("Export .ZIP")
+            }
+        }
+
+        OutlinedButton(
+            onClick = { importBackupLauncher.launch(arrayOf("application/json", "application/zip", "*/*")) },
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text("Restore Backup (.json or .zip)")
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text("Monthly Backup Reminder", style = MaterialTheme.typography.bodyLarge)
+                Text(
+                    "WorkManager notification every 30 days",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            Switch(
+                checked = currentSettings.monthlyBackupReminder,
+                onCheckedChange = { viewModel.updateSettings(monthlyBackupReminder = it) }
+            )
+        }
+
+        HorizontalDivider()
+
+        Text("Cardio Audio Cues", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text("Voice Announcements (TTS + Ducking)")
+            Switch(
+                checked = currentSettings.ttsEnabled,
+                onCheckedChange = { viewModel.updateSettings(ttsEnabled = it) }
+            )
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text("Countdown Beep Cues (3-2-1)")
+            Switch(
+                checked = currentSettings.beepCuesEnabled,
+                onCheckedChange = { viewModel.updateSettings(beepCuesEnabled = it) }
+            )
+        }
+
+        HorizontalDivider()
+
+        Text("Post-Workout AI (BYOK)", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilterChip(
+                selected = currentSettings.aiProvider == "GEMINI",
+                onClick = { viewModel.updateSettings(aiProvider = "GEMINI") },
+                label = { Text("Gemini") }
+            )
+            FilterChip(
+                selected = currentSettings.aiProvider == "CLAUDE",
+                onClick = { viewModel.updateSettings(aiProvider = "CLAUDE") },
+                label = { Text("Claude") }
+            )
+        }
+
+        OutlinedTextField(
+            value = geminiInput,
+            onValueChange = { geminiInput = it },
+            label = { Text("Gemini API Key") },
+            singleLine = true,
+            visualTransformation = if (showGemini) VisualTransformation.None else PasswordVisualTransformation(),
+            trailingIcon = {
+                IconButton(onClick = { showGemini = !showGemini }) {
+                    Icon(if (showGemini) Icons.Default.VisibilityOff else Icons.Default.Visibility, null)
+                }
+            },
+            modifier = Modifier.fillMaxWidth()
+        )
+        Button(onClick = { viewModel.saveGeminiKey(geminiInput) }) {
+            Text("Save Gemini Key")
+        }
+
+        OutlinedTextField(
+            value = claudeInput,
+            onValueChange = { claudeInput = it },
+            label = { Text("Claude API Key") },
+            singleLine = true,
+            visualTransformation = if (showClaude) VisualTransformation.None else PasswordVisualTransformation(),
+            trailingIcon = {
+                IconButton(onClick = { showClaude = !showClaude }) {
+                    Icon(if (showClaude) Icons.Default.VisibilityOff else Icons.Default.Visibility, null)
+                }
+            },
+            modifier = Modifier.fillMaxWidth()
+        )
+        Button(onClick = { viewModel.saveClaudeKey(claudeInput) }) {
+            Text("Save Claude Key")
+        }
+
+        HorizontalDivider()
+
+        Text("Learned Rules & Exclusions", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+
+        Text("Conflict Pairs (${conflicts.size})", style = MaterialTheme.typography.labelLarge)
+        conflicts.forEach { pair ->
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text("${pair.exerciseA}  ↔  ${pair.exerciseB}", modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                IconButton(onClick = { viewModel.removeConflict(pair.id) }) {
+                    Icon(Icons.Default.Delete, contentDescription = "Remove conflict")
+                }
+            }
+        }
+
+        Text("Blacklisted Exercises (${blacklisted.size})", style = MaterialTheme.typography.labelLarge)
+        blacklisted.forEach { ex ->
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text(ex.exerciseName, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                IconButton(onClick = { viewModel.unblacklistExercise(ex.exerciseName) }) {
+                    Icon(Icons.Default.Restore, contentDescription = "Restore exercise")
+                }
+            }
+        }
+
+        Text("Active Injury Skips (${skipped.size})", style = MaterialTheme.typography.labelLarge)
+        skipped.forEach { ex ->
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text(
+                    "${ex.exerciseName} (until ${LocalDate.ofEpochDay(ex.skipUntilEpochDay!!)})",
+                    modifier = Modifier.weight(1f),
+                    style = MaterialTheme.typography.bodySmall
+                )
+                IconButton(onClick = { viewModel.clearInjurySkip(ex.exerciseName) }) {
+                    Icon(Icons.Default.Restore, contentDescription = "Clear injury skip")
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.height(24.dp))
+    }
+}
+
+@Composable
+fun HistoryScreen(
+    viewModel: WorkoutViewModel,
+    modifier: Modifier = Modifier
+) {
+    val logs by viewModel.recentLogs.collectAsState()
+    val baselines by viewModel.baselines.collectAsState()
+    var tab by remember { mutableIntStateOf(0) }
+
+    Column(modifier = modifier.fillMaxSize()) {
+        TabRow(selectedTabIndex = tab) {
+            Tab(selected = tab == 0, onClick = { tab = 0 }, text = { Text("Recent Logs (${logs.size})") })
+            Tab(selected = tab == 1, onClick = { tab = 1 }, text = { Text("Baselines (${baselines.size})") })
+        }
+
+        if (tab == 0) {
+            LazyColumn(
+                modifier = Modifier.fillMaxSize().padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                items(logs) { log ->
+                    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(12.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(log.exerciseName, fontWeight = FontWeight.SemiBold)
+                                Text(
+                                    "${log.date} • ${log.circuitLabel}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            Text(
+                                text = when {
+                                    log.durationSeconds > 0 && log.reps == 0 -> "${log.durationSeconds}s"
+                                    log.weightLbs > 0.0 -> "${log.weightLbs} lb × ${log.reps}"
+                                    else -> "${log.reps} reps"
+                                },
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
+                }
+            }
+        } else {
+            LazyColumn(
+                modifier = Modifier.fillMaxSize().padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                items(baselines) { b ->
+                    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(12.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(b.exerciseName, fontWeight = FontWeight.SemiBold)
+                                Text(
+                                    "${b.muscleGroup} • ${b.equipment}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            Column(horizontalAlignment = Alignment.End) {
+                                Text("Cur: ${b.lastWeightLbs} lb × ${b.targetReps}", fontWeight = FontWeight.Bold)
+                                Text("Max: ${b.maxWeightLbs} lb", style = MaterialTheme.typography.bodySmall)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

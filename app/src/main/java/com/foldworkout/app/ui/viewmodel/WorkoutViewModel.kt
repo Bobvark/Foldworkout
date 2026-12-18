@@ -1,0 +1,585 @@
+package com.foldworkout.app.ui.viewmodel
+
+import android.app.Application
+import android.net.Uri
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import com.foldworkout.app.FoldWorkoutApp
+import com.foldworkout.app.data.ai.ApiKeyStore
+import com.foldworkout.app.data.ai.LlmWorkoutService
+import com.foldworkout.app.data.backup.BackupManager
+import com.foldworkout.app.data.backup.BackupReminderWorker
+import com.foldworkout.app.data.local.entity.AppSettingsEntity
+import com.foldworkout.app.data.local.entity.ConflictPairEntity
+import com.foldworkout.app.data.local.entity.ExerciseBaselineEntity
+import com.foldworkout.app.data.local.entity.PlannedWorkoutEntity
+import com.foldworkout.app.data.local.entity.WorkoutLogEntity
+import com.foldworkout.app.domain.logic.CardioGenerator
+import com.foldworkout.app.domain.logic.FitbodCsvImporter
+import com.foldworkout.app.domain.logic.MediaManifestRepository
+import com.foldworkout.app.domain.logic.MockSeedGenerator
+import com.foldworkout.app.domain.logic.WorkoutGenerator
+import com.foldworkout.app.domain.model.CardioPlan
+import com.foldworkout.app.domain.model.CircuitExercisePlan
+import com.foldworkout.app.domain.model.ExerciseMediaEntry
+import com.foldworkout.app.service.CardioTimerService
+import com.foldworkout.app.service.CardioTimerState
+import com.foldworkout.app.service.CardioTimerStateHolder
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.json.Json
+import java.time.LocalDate
+
+enum class WorkoutStage {
+    STRENGTH,
+    CARDIO_READY,
+    CARDIO_ACTIVE,
+    FINISHED
+}
+
+data class ActiveSessionState(
+    val isLoading: Boolean = true,
+    val circuitA: List<CircuitExercisePlan> = emptyList(),
+    val circuitB: List<CircuitExercisePlan> = emptyList(),
+    val cardioPlan: CardioPlan = CardioGenerator.generateRandomPlan(),
+    val activeCircuit: Char = 'A',
+    val currentRound: Int = 1,
+    val currentExerciseIndex: Int = 0,
+    val stage: WorkoutStage = WorkoutStage.STRENGTH,
+    val planSource: String = "LOCAL",
+    val statusMessage: String? = null,
+    val isGeneratingNextWorkout: Boolean = false
+) {
+    val activeExercises: List<CircuitExercisePlan>
+        get() = if (activeCircuit == 'A') circuitA else circuitB
+
+    val currentExercise: CircuitExercisePlan?
+        get() = activeExercises.getOrNull(currentExerciseIndex)
+
+    val completedSetsCount: Int
+        get() {
+            val circuitOffset = if (activeCircuit == 'B') 9 else 0
+            val roundOffset = (currentRound - 1) * 3
+            return (circuitOffset + roundOffset + currentExerciseIndex).coerceIn(0, 18)
+        }
+}
+
+class WorkoutViewModel(application: Application) : AndroidViewModel(application) {
+
+    private val db = (application as FoldWorkoutApp).database
+    private val json = Json { ignoreUnknownKeys = true }
+    private val mediaRepo = MediaManifestRepository(application)
+    private val backupManager = BackupManager(application, db)
+    private val apiKeyStore = ApiKeyStore(application)
+    private val llmService = LlmWorkoutService()
+
+    private val _session = MutableStateFlow(ActiveSessionState())
+    val session: StateFlow<ActiveSessionState> = _session.asStateFlow()
+
+    val cardioTimerState: StateFlow<CardioTimerState> = CardioTimerStateHolder.state
+
+    val baselines: StateFlow<List<ExerciseBaselineEntity>> = db.exerciseBaselineDao()
+        .observeAll()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val recentLogs: StateFlow<List<WorkoutLogEntity>> = db.workoutLogDao()
+        .observeRecent(200)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val conflicts: StateFlow<List<ConflictPairEntity>> = db.conflictDao()
+        .observeAll()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val settings: StateFlow<AppSettingsEntity?> = db.appSettingsDao()
+        .observe()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
+
+    private val _geminiKey = MutableStateFlow(apiKeyStore.getGeminiKey())
+    val geminiKey: StateFlow<String> = _geminiKey.asStateFlow()
+
+    private val _claudeKey = MutableStateFlow(apiKeyStore.getClaudeKey())
+    val claudeKey: StateFlow<String> = _claudeKey.asStateFlow()
+
+    init {
+        viewModelScope.launch {
+            initializeAppData()
+        }
+    }
+
+    private suspend fun initializeAppData() {
+        if (db.appSettingsDao().get() == null) {
+            db.appSettingsDao().upsert(AppSettingsEntity())
+        }
+        if (db.exerciseBaselineDao().count() == 0) {
+            val (mockBaselines, mockLogs) = MockSeedGenerator.generateMockSeed()
+            db.exerciseBaselineDao().upsertAll(mockBaselines)
+            db.workoutLogDao().insertAll(mockLogs)
+        }
+        loadOrCreateSession()
+    }
+
+    private suspend fun loadOrCreateSession() {
+        val planned = db.plannedWorkoutDao().getCurrent()
+        if (planned != null) {
+            val a = runCatching {
+                json.decodeFromString(ListSerializer(CircuitExercisePlan.serializer()), planned.circuitAJson)
+            }.getOrDefault(emptyList())
+            val b = runCatching {
+                json.decodeFromString(ListSerializer(CircuitExercisePlan.serializer()), planned.circuitBJson)
+            }.getOrDefault(emptyList())
+            val c = runCatching {
+                json.decodeFromString(CardioPlan.serializer(), planned.cardioJson)
+            }.getOrElse { CardioGenerator.generateRandomPlan() }
+
+            if (a.isNotEmpty() && b.isNotEmpty()) {
+                _session.value = ActiveSessionState(
+                    isLoading = false,
+                    circuitA = a,
+                    circuitB = b,
+                    cardioPlan = c,
+                    planSource = planned.source
+                )
+                return
+            }
+        }
+        regenerateLocalSession()
+    }
+
+    fun regenerateLocalSession() {
+        viewModelScope.launch {
+            val todayEpoch = LocalDate.now().toEpochDay()
+            val available = db.exerciseBaselineDao().getAvailableStrengthExercises(todayEpoch)
+            val allConflicts = db.conflictDao().getAll()
+            val (a, b) = WorkoutGenerator.generateCircuits(available, allConflicts)
+            val cardio = CardioGenerator.generateRandomPlan()
+
+            persistPlannedWorkout(a, b, cardio, "LOCAL")
+            CardioTimerStateHolder.reset()
+            _session.value = ActiveSessionState(
+                isLoading = false,
+                circuitA = a,
+                circuitB = b,
+                cardioPlan = cardio,
+                planSource = "LOCAL"
+            )
+        }
+    }
+
+    private suspend fun persistPlannedWorkout(
+        circuitA: List<CircuitExercisePlan>,
+        circuitB: List<CircuitExercisePlan>,
+        cardio: CardioPlan,
+        source: String
+    ) {
+        db.plannedWorkoutDao().upsert(
+            PlannedWorkoutEntity(
+                id = 1,
+                generatedAtEpochMs = System.currentTimeMillis(),
+                circuitAJson = json.encodeToString(ListSerializer(CircuitExercisePlan.serializer()), circuitA),
+                circuitBJson = json.encodeToString(ListSerializer(CircuitExercisePlan.serializer()), circuitB),
+                cardioJson = json.encodeToString(CardioPlan.serializer(), cardio),
+                source = source
+            )
+        )
+    }
+
+    fun getMediaForExercise(name: String): ExerciseMediaEntry = mediaRepo.getMediaForExercise(name)
+
+    fun getBaselineForExercise(name: String): ExerciseBaselineEntity? {
+        return baselines.value.firstOrNull { it.exerciseName == name }
+    }
+
+    fun selectExerciseInActiveCircuit(index: Int) {
+        val state = _session.value
+        if (index in state.activeExercises.indices) {
+            _session.value = state.copy(currentExerciseIndex = index)
+        }
+    }
+
+    fun adjustWeight(deltaLbs: Double) {
+        val state = _session.value
+        val current = state.currentExercise ?: return
+        val newWeight = (current.weightLbs + deltaLbs).coerceAtLeast(0.0)
+        val updated = current.copy(weightLbs = newWeight, isBodyweight = newWeight == 0.0)
+
+        updateExerciseInSession(state.activeCircuit, state.currentExerciseIndex, updated)
+        viewModelScope.launch {
+            db.exerciseBaselineDao().updateWeightAndReps(
+                name = updated.exerciseName,
+                weightLbs = newWeight,
+                reps = updated.reps
+            )
+        }
+    }
+
+    fun adjustReps(delta: Int) {
+        val state = _session.value
+        val current = state.currentExercise ?: return
+        val newReps = (current.reps + delta).coerceAtLeast(1)
+        val updated = current.copy(reps = newReps)
+
+        updateExerciseInSession(state.activeCircuit, state.currentExerciseIndex, updated)
+        viewModelScope.launch {
+            db.exerciseBaselineDao().updateWeightAndReps(
+                name = updated.exerciseName,
+                weightLbs = updated.weightLbs,
+                reps = newReps
+            )
+        }
+    }
+
+    private fun updateExerciseInSession(circuit: Char, index: Int, updated: CircuitExercisePlan) {
+        val state = _session.value
+        if (circuit == 'A') {
+            val list = state.circuitA.toMutableList()
+            if (index in list.indices) list[index] = updated
+            _session.value = state.copy(circuitA = list)
+        } else {
+            val list = state.circuitB.toMutableList()
+            if (index in list.indices) list[index] = updated
+            _session.value = state.copy(circuitB = list)
+        }
+    }
+
+    fun completeCurrentSet() {
+        val state = _session.value
+        val current = state.currentExercise ?: return
+        val today = LocalDate.now().toString()
+
+        viewModelScope.launch {
+            db.workoutLogDao().insert(
+                WorkoutLogEntity(
+                    date = today,
+                    exerciseName = current.exerciseName,
+                    reps = current.reps,
+                    weightLbs = current.weightLbs,
+                    durationSeconds = current.durationSeconds,
+                    circuitLabel = state.activeCircuit.toString(),
+                    roundNumber = state.currentRound
+                )
+            )
+            db.exerciseBaselineDao().updateWeightAndReps(
+                name = current.exerciseName,
+                weightLbs = current.weightLbs,
+                reps = current.reps
+            )
+        }
+
+        // Advance rotation: A1 -> A2 -> A3, Round 1 -> 2 -> 3, then Circuit B Round 1 -> 2 -> 3
+        val nextIndex = state.currentExerciseIndex + 1
+        when {
+            nextIndex < state.activeExercises.size -> {
+                _session.value = state.copy(currentExerciseIndex = nextIndex)
+            }
+            state.currentRound < 3 -> {
+                _session.value = state.copy(
+                    currentRound = state.currentRound + 1,
+                    currentExerciseIndex = 0
+                )
+            }
+            state.activeCircuit == 'A' && state.circuitB.isNotEmpty() -> {
+                _session.value = state.copy(
+                    activeCircuit = 'B',
+                    currentRound = 1,
+                    currentExerciseIndex = 0
+                )
+            }
+            else -> {
+                _session.value = state.copy(stage = WorkoutStage.CARDIO_READY)
+            }
+        }
+    }
+
+    fun markCantPair(firstExercise: String, secondExercise: String) {
+        if (firstExercise == secondExercise) return
+        viewModelScope.launch {
+            db.conflictDao().insert(ConflictPairEntity.normalized(firstExercise, secondExercise))
+            swapExerciseOut(secondExercise, "Saved conflict pair & swapped $secondExercise")
+        }
+    }
+
+    fun blacklistExercise(exerciseName: String) {
+        viewModelScope.launch {
+            db.exerciseBaselineDao().setBlacklisted(exerciseName, true)
+            swapExerciseOut(exerciseName, "Blacklisted $exerciseName")
+        }
+    }
+
+    fun skipExerciseForWeeks(exerciseName: String, weeks: Int) {
+        val skipUntil = LocalDate.now().plusWeeks(weeks.toLong()).toEpochDay()
+        viewModelScope.launch {
+            db.exerciseBaselineDao().setSkipUntil(exerciseName, skipUntil)
+            swapExerciseOut(exerciseName, "Postponed $exerciseName for $weeks wk(s)")
+        }
+    }
+
+    fun replaceExerciseAt(circuit: Char, index: Int, replacement: ExerciseBaselineEntity) {
+        val plan = with(WorkoutGenerator) { replacement.toPlan() }
+        updateExerciseInSession(circuit, index, plan)
+        val state = _session.value
+        _session.value = state.copy(statusMessage = "Swapped to ${replacement.exerciseName}")
+        viewModelScope.launch {
+            persistPlannedWorkout(state.circuitA, state.circuitB, state.cardioPlan, state.planSource)
+        }
+    }
+
+    private suspend fun swapExerciseOut(targetName: String, message: String) {
+        val state = _session.value
+        val todayEpoch = LocalDate.now().toEpochDay()
+        val available = db.exerciseBaselineDao().getAvailableStrengthExercises(todayEpoch)
+        val allConflicts = db.conflictDao().getAll()
+
+        val inA = state.circuitA.indexOfFirst { it.exerciseName == targetName }
+        val inB = state.circuitB.indexOfFirst { it.exerciseName == targetName }
+
+        if (inA >= 0) {
+            val replacement = WorkoutGenerator.pickReplacementExercise(
+                available = available,
+                currentCircuitNames = state.circuitA.map { it.exerciseName },
+                otherCircuitNames = state.circuitB.map { it.exerciseName },
+                conflicts = allConflicts,
+                preferredMuscleGroup = state.circuitA[inA].muscleGroup
+            )
+            if (replacement != null) {
+                val updated = state.circuitA.toMutableList().apply { set(inA, replacement) }
+                _session.value = state.copy(circuitA = updated, statusMessage = message)
+            }
+        } else if (inB >= 0) {
+            val replacement = WorkoutGenerator.pickReplacementExercise(
+                available = available,
+                currentCircuitNames = state.circuitB.map { it.exerciseName },
+                otherCircuitNames = state.circuitA.map { it.exerciseName },
+                conflicts = allConflicts,
+                preferredMuscleGroup = state.circuitB[inB].muscleGroup
+            )
+            if (replacement != null) {
+                val updated = state.circuitB.toMutableList().apply { set(inB, replacement) }
+                _session.value = state.copy(circuitB = updated, statusMessage = message)
+            }
+        }
+    }
+
+    fun rerollCardioMachine() {
+        val current = _session.value.cardioPlan.machineName
+        var next = CardioGenerator.generateRandomPlan()
+        repeat(4) {
+            if (next.machineName == current) {
+                next = CardioGenerator.generateRandomPlan()
+            }
+        }
+        _session.value = _session.value.copy(cardioPlan = next)
+    }
+
+    fun startCardioTimer() {
+        val s = settings.value ?: AppSettingsEntity()
+        val plan = _session.value.cardioPlan
+        CardioTimerService.start(
+            context = getApplication(),
+            plan = plan,
+            ttsEnabled = s.ttsEnabled,
+            beepsEnabled = s.beepCuesEnabled
+        )
+        _session.value = _session.value.copy(stage = WorkoutStage.CARDIO_ACTIVE)
+    }
+
+    fun toggleCardioPause() {
+        CardioTimerService.sendAction(getApplication(), CardioTimerService.ACTION_TOGGLE_PAUSE)
+    }
+
+    fun nextCardioInterval() {
+        CardioTimerService.sendAction(getApplication(), CardioTimerService.ACTION_NEXT)
+    }
+
+    fun skipCardioAndFinish() {
+        CardioTimerService.sendAction(getApplication(), CardioTimerService.ACTION_SKIP)
+        finishWorkout(cardioCompleted = false)
+    }
+
+    fun finishWorkout(cardioCompleted: Boolean = true) {
+        val state = _session.value
+        val today = LocalDate.now().toString()
+
+        viewModelScope.launch {
+            _session.value = state.copy(
+                stage = WorkoutStage.FINISHED,
+                isGeneratingNextWorkout = true,
+                statusMessage = "Saving workout & preparing next session..."
+            )
+
+            if (cardioCompleted) {
+                val elapsed = cardioTimerState.value.totalElapsedSeconds
+                    .takeIf { it > 0 } ?: state.cardioPlan.totalDurationSeconds
+                db.workoutLogDao().insert(
+                    WorkoutLogEntity(
+                        date = today,
+                        exerciseName = state.cardioPlan.machineName,
+                        reps = 0,
+                        weightLbs = 0.0,
+                        durationSeconds = elapsed,
+                        circuitLabel = "Cardio",
+                        roundNumber = 1
+                    )
+                )
+            }
+
+            // Prepare next workout (AI if BYOK key present, otherwise instant local)
+            val appSettings = db.appSettingsDao().get() ?: AppSettingsEntity()
+            val provider = appSettings.aiProvider
+            val key = if (provider.equals("CLAUDE", ignoreCase = true)) {
+                apiKeyStore.getClaudeKey()
+            } else {
+                apiKeyStore.getGeminiKey()
+            }
+
+            val sinceDate = LocalDate.now().minusDays(14).toString()
+            val twoWeekLogs = db.workoutLogDao().getLogsSince(sinceDate)
+            val allBaselines = db.exerciseBaselineDao().getAll()
+            val allConflicts = db.conflictDao().getAll()
+
+            val aiResult = if (key.isNotBlank()) {
+                llmService.generateNextWorkout(provider, key, twoWeekLogs, allBaselines, allConflicts)
+            } else {
+                Result.failure(IllegalStateException("No API key configured"))
+            }
+
+            if (aiResult.isSuccess) {
+                val next = aiResult.getOrThrow()
+                persistPlannedWorkout(
+                    circuitA = next.circuitA,
+                    circuitB = next.circuitB,
+                    cardio = next.cardio,
+                    source = "AI_$provider"
+                )
+                _session.value = _session.value.copy(
+                    isGeneratingNextWorkout = false,
+                    statusMessage = "Next workout generated by $provider and saved!"
+                )
+            } else {
+                val todayEpoch = LocalDate.now().toEpochDay()
+                val available = db.exerciseBaselineDao().getAvailableStrengthExercises(todayEpoch)
+                val (nextA, nextB) = WorkoutGenerator.generateCircuits(available, allConflicts)
+                val nextCardio = CardioGenerator.generateRandomPlan()
+                persistPlannedWorkout(nextA, nextB, nextCardio, "LOCAL")
+                val msg = if (key.isNotBlank()) {
+                    "AI fallback to local generator: ${aiResult.exceptionOrNull()?.message}"
+                } else {
+                    "Next workout pre-generated locally for tomorrow!"
+                }
+                _session.value = _session.value.copy(
+                    isGeneratingNextWorkout = false,
+                    statusMessage = msg
+                )
+            }
+        }
+    }
+
+    fun startNextSessionNow() {
+        viewModelScope.launch {
+            CardioTimerStateHolder.reset()
+            loadOrCreateSession()
+        }
+    }
+
+    fun importFitbodCsv(uri: Uri) {
+        viewModelScope.launch {
+            val result = withContext(Dispatchers.IO) {
+                runCatching {
+                    getApplication<Application>().contentResolver.openInputStream(uri)?.use { stream ->
+                        FitbodCsvImporter.parseCsv(stream)
+                    } ?: error("Could not open CSV file")
+                }
+            }
+            result.onSuccess { (logs, importedBaselines) ->
+                db.workoutLogDao().insertAll(logs)
+                db.exerciseBaselineDao().upsertAll(importedBaselines)
+                val cur = db.appSettingsDao().get() ?: AppSettingsEntity()
+                db.appSettingsDao().upsert(cur.copy(csvSeeded = true))
+                regenerateLocalSession()
+                _session.value = _session.value.copy(
+                    statusMessage = "Imported ${logs.size} logs & ${importedBaselines.size} exercises"
+                )
+            }.onFailure { err ->
+                _session.value = _session.value.copy(statusMessage = "CSV import failed: ${err.message}")
+            }
+        }
+    }
+
+    fun exportBackup(uri: Uri, asZip: Boolean) {
+        viewModelScope.launch {
+            backupManager.exportToUri(uri, asZip)
+                .onSuccess { count ->
+                    _session.value = _session.value.copy(statusMessage = "Backup exported ($count records)")
+                }
+                .onFailure { err ->
+                    _session.value = _session.value.copy(statusMessage = "Backup failed: ${err.message}")
+                }
+        }
+    }
+
+    fun importBackup(uri: Uri) {
+        viewModelScope.launch {
+            backupManager.importFromUri(uri)
+                .onSuccess { count ->
+                    loadOrCreateSession()
+                    _session.value = _session.value.copy(statusMessage = "Restored $count records")
+                }
+                .onFailure { err ->
+                    _session.value = _session.value.copy(statusMessage = "Restore failed: ${err.message}")
+                }
+        }
+    }
+
+    fun updateSettings(
+        aiProvider: String? = null,
+        monthlyBackupReminder: Boolean? = null,
+        ttsEnabled: Boolean? = null,
+        beepCuesEnabled: Boolean? = null
+    ) {
+        viewModelScope.launch {
+            val cur = db.appSettingsDao().get() ?: AppSettingsEntity()
+            val updated = cur.copy(
+                aiProvider = aiProvider ?: cur.aiProvider,
+                monthlyBackupReminder = monthlyBackupReminder ?: cur.monthlyBackupReminder,
+                ttsEnabled = ttsEnabled ?: cur.ttsEnabled,
+                beepCuesEnabled = beepCuesEnabled ?: cur.beepCuesEnabled
+            )
+            db.appSettingsDao().upsert(updated)
+            if (monthlyBackupReminder != null) {
+                BackupReminderWorker.setEnabled(getApplication(), monthlyBackupReminder)
+            }
+        }
+    }
+
+    fun saveGeminiKey(key: String) {
+        apiKeyStore.setGeminiKey(key)
+        _geminiKey.value = key.trim()
+    }
+
+    fun saveClaudeKey(key: String) {
+        apiKeyStore.setClaudeKey(key)
+        _claudeKey.value = key.trim()
+    }
+
+    fun removeConflict(id: Long) {
+        viewModelScope.launch { db.conflictDao().deleteById(id) }
+    }
+
+    fun unblacklistExercise(name: String) {
+        viewModelScope.launch { db.exerciseBaselineDao().setBlacklisted(name, false) }
+    }
+
+    fun clearInjurySkip(name: String) {
+        viewModelScope.launch { db.exerciseBaselineDao().setSkipUntil(name, null) }
+    }
+
+    fun clearStatusMessage() {
+        _session.value = _session.value.copy(statusMessage = null)
+    }
+}
