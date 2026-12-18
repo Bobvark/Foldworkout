@@ -123,6 +123,18 @@ class WorkoutViewModel(application: Application) : AndroidViewModel(application)
     private val _watchHeartRateBpm = MutableStateFlow<Long?>(null)
     val watchHeartRateBpm: StateFlow<Long?> = _watchHeartRateBpm.asStateFlow()
 
+    data class SetHistoryEntry(
+        val circuit: Char,
+        val round: Int,
+        val exerciseIndex: Int,
+        val stage: WorkoutStage,
+        val insertedLogId: Long
+    )
+
+    private val setHistoryStack = mutableListOf<SetHistoryEntry>()
+    private val _canStepBack = MutableStateFlow(false)
+    val canStepBack: StateFlow<Boolean> = _canStepBack.asStateFlow()
+
     init {
         viewModelScope.launch {
             initializeAppData()
@@ -149,13 +161,23 @@ class WorkoutViewModel(application: Application) : AndroidViewModel(application)
     }
 
     private suspend fun initializeAppData() {
-        if (db.appSettingsDao().get() == null) {
+        val existingSettings = db.appSettingsDao().get()
+        if (existingSettings == null) {
             db.appSettingsDao().upsert(AppSettingsEntity())
         }
+        val (seedBaselines, seedLogs) = MockSeedGenerator.generateMockSeed()
         if (db.exerciseBaselineDao().count() == 0) {
-            val (mockBaselines, mockLogs) = MockSeedGenerator.generateMockSeed()
-            db.exerciseBaselineDao().upsertAll(mockBaselines)
-            db.workoutLogDao().insertAll(mockLogs)
+            db.exerciseBaselineDao().upsertAll(seedBaselines)
+            db.workoutLogDao().insertAll(seedLogs)
+            val s = db.appSettingsDao().get() ?: AppSettingsEntity()
+            db.appSettingsDao().upsert(s.copy(csvSeeded = true))
+        } else if (existingSettings?.csvSeeded == false) {
+            seedBaselines.forEach { seed ->
+                if (db.exerciseBaselineDao().getByName(seed.exerciseName) == null) {
+                    db.exerciseBaselineDao().upsert(seed)
+                }
+            }
+            db.appSettingsDao().upsert((existingSettings).copy(csvSeeded = true))
         }
         loadOrCreateSession()
     }
@@ -334,7 +356,7 @@ class WorkoutViewModel(application: Application) : AndroidViewModel(application)
         val today = LocalDate.now().toString()
 
         viewModelScope.launch {
-            db.workoutLogDao().insert(
+            val logId = db.workoutLogDao().insert(
                 WorkoutLogEntity(
                     date = today,
                     exerciseName = current.exerciseName,
@@ -345,6 +367,16 @@ class WorkoutViewModel(application: Application) : AndroidViewModel(application)
                     roundNumber = state.currentRound
                 )
             )
+            setHistoryStack.add(
+                SetHistoryEntry(
+                    circuit = state.activeCircuit,
+                    round = state.currentRound,
+                    exerciseIndex = state.currentExerciseIndex,
+                    stage = state.stage,
+                    insertedLogId = logId
+                )
+            )
+            _canStepBack.value = setHistoryStack.isNotEmpty()
             db.exerciseBaselineDao().updateWeightAndReps(
                 name = current.exerciseName,
                 weightLbs = current.weightLbs,
@@ -375,6 +407,22 @@ class WorkoutViewModel(application: Application) : AndroidViewModel(application)
                 _session.value = state.copy(stage = WorkoutStage.CARDIO_READY)
             }
         }
+    }
+
+    fun stepBackSet() {
+        if (setHistoryStack.isEmpty()) return
+        val prev = setHistoryStack.removeAt(setHistoryStack.lastIndex)
+        _canStepBack.value = setHistoryStack.isNotEmpty()
+        viewModelScope.launch {
+            db.workoutLogDao().deleteById(prev.insertedLogId)
+        }
+        _session.value = _session.value.copy(
+            activeCircuit = prev.circuit,
+            currentRound = prev.round,
+            currentExerciseIndex = prev.exerciseIndex,
+            stage = prev.stage,
+            statusMessage = "Stepped back to ${prev.circuit}${prev.exerciseIndex + 1} (Round ${prev.round}/3)"
+        )
     }
 
     fun markCantPair(firstExercise: String, secondExercise: String) {

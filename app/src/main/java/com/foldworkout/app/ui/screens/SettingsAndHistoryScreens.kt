@@ -1,7 +1,10 @@
 package com.foldworkout.app.ui.screens
 
+import android.content.Intent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.ui.platform.LocalContext
+import androidx.health.connect.client.HealthConnectClient
 import androidx.health.connect.client.PermissionController
 import com.foldworkout.app.data.health.HealthConnectManager
 import androidx.compose.foundation.layout.Arrangement
@@ -67,6 +70,7 @@ fun SettingsScreen(
     val hcAvailable by viewModel.healthConnectAvailable.collectAsState()
     val hcGranted by viewModel.healthConnectGranted.collectAsState()
     val watchBpm by viewModel.watchHeartRateBpm.collectAsState()
+    val context = LocalContext.current
 
     val hcPermissionLauncher = rememberLauncherForActivityResult(
         contract = PermissionController.createRequestPermissionResultContract()
@@ -185,11 +189,41 @@ fun SettingsScreen(
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
         if (hcAvailable && !hcGranted) {
-            Button(
-                onClick = { hcPermissionLauncher.launch(HealthConnectManager.PERMISSIONS) },
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                Button(
+                    onClick = {
+                        runCatching {
+                            hcPermissionLauncher.launch(HealthConnectManager.PERMISSIONS)
+                        }.onFailure {
+                            runCatching {
+                                context.startActivity(Intent(HealthConnectClient.ACTION_HEALTH_CONNECT_SETTINGS))
+                            }
+                        }
+                    },
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Text("Connect Health Connect")
+                }
+                OutlinedButton(
+                    onClick = {
+                        runCatching {
+                            context.startActivity(Intent(HealthConnectClient.ACTION_HEALTH_CONNECT_SETTINGS))
+                        }
+                    }
+                ) {
+                    Text("Open Settings")
+                }
+            }
+        } else if (hcGranted) {
+            OutlinedButton(
+                onClick = {
+                    runCatching {
+                        context.startActivity(Intent(HealthConnectClient.ACTION_HEALTH_CONNECT_SETTINGS))
+                    }
+                },
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Text("Connect Health Connect / Pixel Watch")
+                Text("Manage Health Connect Permissions")
             }
         }
 

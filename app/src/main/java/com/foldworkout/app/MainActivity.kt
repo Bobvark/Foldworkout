@@ -5,6 +5,7 @@ import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -65,6 +66,7 @@ class MainActivity : ComponentActivity() {
                 val vm: WorkoutViewModel = viewModel()
                 val session by vm.session.collectAsState()
                 val cardioTimer by vm.cardioTimerState.collectAsState()
+                val canStepBack by vm.canStepBack.collectAsState()
                 val navController = rememberNavController()
                 val snackbarHostState = remember { SnackbarHostState() }
                 val navBackStackEntry by navController.currentBackStackEntryAsState()
@@ -113,6 +115,9 @@ class MainActivity : ComponentActivity() {
                             modifier = Modifier.padding(innerPadding)
                         ) {
                             composable("workout") {
+                                BackHandler(enabled = canStepBack && session.stage != WorkoutStage.CARDIO_ACTIVE) {
+                                    vm.stepBackSet()
+                                }
                                 WorkoutAdaptiveRoot(
                                     session = session,
                                     cardioTimer = cardioTimer,

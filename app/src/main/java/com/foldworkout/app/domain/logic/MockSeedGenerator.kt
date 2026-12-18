@@ -9,18 +9,34 @@ object MockSeedGenerator {
     fun generateMockSeed(): Pair<List<ExerciseBaselineEntity>, List<WorkoutLogEntity>> {
         val today = LocalDate.now().toString()
         val baselines = listOf(
-            ExerciseBaselineEntity("Barbell Bench Press", "Chest", "Barbell", 110.0, 115.0, 8, 9, lastPerformedDate = today),
+            ExerciseBaselineEntity("Barbell Bench Press", "Chest", "Barbell", 110.0, 110.0, 8, 8, lastPerformedDate = today),
+            ExerciseBaselineEntity("Pause Bench Press", "Chest", "Barbell", 110.0, 110.0, 10, 9, lastPerformedDate = today),
+            ExerciseBaselineEntity("Barbell Incline Bench Press", "Chest", "Barbell", 85.0, 90.0, 8, 8, lastPerformedDate = today),
             ExerciseBaselineEntity("Dumbbell Incline Fly", "Chest", "Dumbbell", 25.0, 25.0, 10, 10, lastPerformedDate = today),
-            ExerciseBaselineEntity("Back Squat", "Legs", "Barbell", 115.0, 120.0, 8, 9, lastPerformedDate = today),
+            ExerciseBaselineEntity("Dumbbell Squeeze Press", "Chest", "Dumbbell", 25.0, 35.0, 9, 9, lastPerformedDate = today),
+            ExerciseBaselineEntity("Floor Press", "Chest", "Barbell", 100.0, 100.0, 8, 8, lastPerformedDate = today),
+            ExerciseBaselineEntity("Back Squat", "Legs", "Barbell", 100.0, 120.0, 10, 9, lastPerformedDate = today),
+            ExerciseBaselineEntity("Pause Back Squat", "Legs", "Barbell", 100.0, 100.0, 8, 9, lastPerformedDate = today),
             ExerciseBaselineEntity("Romanian Deadlift", "Legs", "Barbell", 105.0, 105.0, 10, 10, lastPerformedDate = today),
+            ExerciseBaselineEntity("Sumo Deadlift", "Legs", "Barbell", 110.0, 110.0, 8, 8, lastPerformedDate = today),
             ExerciseBaselineEntity("Dumbbell Lunge", "Legs", "Dumbbell", 20.0, 25.0, 8, 7, lastPerformedDate = today),
-            ExerciseBaselineEntity("Lat Pulldown", "Back", "Cable", 95.0, 100.0, 10, 10, lastPerformedDate = today),
+            ExerciseBaselineEntity("Barbell Step Up", "Legs", "Barbell", 40.0, 50.0, 4, 4, lastPerformedDate = today),
+            ExerciseBaselineEntity("Thruster", "Shoulders", "Dumbbell", 35.0, 35.0, 10, 10, lastPerformedDate = today),
+            ExerciseBaselineEntity("Lat Pulldown", "Back", "Cable", 90.0, 100.0, 9, 10, lastPerformedDate = today),
+            ExerciseBaselineEntity("Reverse Grip Barbell Bent Over Row", "Back", "Barbell", 80.0, 80.0, 12, 12, lastPerformedDate = today),
+            ExerciseBaselineEntity("Bent Over Barbell Row", "Back", "Barbell", 110.0, 110.0, 8, 8, lastPerformedDate = today),
             ExerciseBaselineEntity("Dumbbell Row", "Back", "Dumbbell", 35.0, 35.0, 10, 10, lastPerformedDate = today),
-            ExerciseBaselineEntity("Cable Row", "Back", "Cable", 90.0, 100.0, 12, 11, lastPerformedDate = today),
+            ExerciseBaselineEntity("Cable Row", "Back", "Cable", 85.0, 100.0, 12, 11, lastPerformedDate = today),
+            ExerciseBaselineEntity("Push Press", "Shoulders", "Barbell", 50.0, 50.0, 10, 11, lastPerformedDate = today),
             ExerciseBaselineEntity("Dumbbell Shoulder Press", "Shoulders", "Dumbbell", 25.0, 25.0, 10, 10, lastPerformedDate = today),
+            ExerciseBaselineEntity("Arnold Dumbbell Press", "Shoulders", "Dumbbell", 15.0, 15.0, 10, 9, lastPerformedDate = today),
+            ExerciseBaselineEntity("Front Plate Raise", "Shoulders", "Plate", 25.0, 25.0, 10, 10, lastPerformedDate = today),
             ExerciseBaselineEntity("Hammer Curls", "Arms", "Dumbbell", 20.0, 25.0, 12, 10, lastPerformedDate = today),
-            ExerciseBaselineEntity("Dumbbell Tricep Extension", "Arms", "Dumbbell", 25.0, 25.0, 12, 12, lastPerformedDate = today),
-            ExerciseBaselineEntity("Plank", "Core", "Bodyweight", 0.0, 0.0, 1, 1, isBodyweight = true, isTimeBased = true, defaultDurationSec = 60, lastPerformedDate = today)
+            ExerciseBaselineEntity("Dumbbell Bicep Curl", "Arms", "Dumbbell", 25.0, 25.0, 8, 9, lastPerformedDate = today),
+            ExerciseBaselineEntity("Dumbbell Tricep Extension", "Arms", "Dumbbell", 20.0, 25.0, 12, 12, lastPerformedDate = today),
+            ExerciseBaselineEntity("Dumbbell Skullcrusher", "Arms", "Dumbbell", 15.0, 15.0, 10, 10, lastPerformedDate = today),
+            ExerciseBaselineEntity("Plank", "Core", "Bodyweight", 0.0, 0.0, 1, 1, isBodyweight = true, isTimeBased = true, defaultDurationSec = 60, lastPerformedDate = today),
+            ExerciseBaselineEntity("Wall Sit", "Legs", "Bodyweight", 0.0, 0.0, 1, 1, isBodyweight = true, isTimeBased = true, defaultDurationSec = 30, lastPerformedDate = today)
         )
         val logs = baselines.map {
             WorkoutLogEntity(
@@ -29,7 +45,7 @@ object MockSeedGenerator {
                 reps = it.targetReps,
                 weightLbs = it.lastWeightLbs,
                 durationSeconds = it.defaultDurationSec,
-                circuitLabel = "MockSeed",
+                circuitLabel = "FitbodSeed",
                 roundNumber = 1
             )
         }
