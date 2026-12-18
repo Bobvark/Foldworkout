@@ -42,9 +42,18 @@ class HoldTimerAudioHelper(context: Context) : TextToSpeech.OnInitListener {
         }
     }
 
+    fun playLeadInTick(number: Int) {
+        if (number == 5 || number == 1) {
+            toneGenerator?.startTone(ToneGenerator.TONE_PROP_BEEP, 130)
+            speak(number.toString())
+        }
+    }
+
     fun playCountdownTick(number: Int) {
-        toneGenerator?.startTone(ToneGenerator.TONE_PROP_BEEP, 130)
-        speak(number.toString())
+        if (number == 1) {
+            toneGenerator?.startTone(ToneGenerator.TONE_PROP_BEEP, 130)
+            speak("1")
+        }
     }
 
     fun playGoSignal() {

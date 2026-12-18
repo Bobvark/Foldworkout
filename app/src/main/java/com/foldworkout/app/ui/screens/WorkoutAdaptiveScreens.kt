@@ -697,9 +697,9 @@ private fun WeightAndRepControls(
 
                 LaunchedEffect(isTimerRunning, exercise.exerciseName) {
                     if (isTimerRunning) {
-                        // 5-second get-into-position lead-in: 5, 4, 3, 2, 1, Go!
+                        // 5-second get-into-position lead-in: voice says 5, (4,3,2 silent), 1, Go!
                         while (leadInSec > 0) {
-                            audioHelper.playCountdownTick(leadInSec)
+                            audioHelper.playLeadInTick(leadInSec)
                             kotlinx.coroutines.delay(1000L)
                             leadInSec -= 1
                         }

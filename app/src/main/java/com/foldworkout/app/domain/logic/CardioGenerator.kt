@@ -153,7 +153,7 @@ object CardioGenerator {
 
     private fun buildMaxiClimberIntervals(): List<CardioInterval> {
         val list = mutableListOf(
-            CardioInterval("Warm-Up Climb", CardioPhase.WARM_UP, 120, speedCue = "Steady pace", resistanceCue = "Level 1")
+            CardioInterval("Warm-Up Climb", CardioPhase.WARM_UP, 120, speedCue = "Steady full strokes • 45 SPM")
         )
         repeat(6) { round ->
             list.add(
@@ -161,8 +161,7 @@ object CardioGenerator {
                     label = "Power Climb ${round + 1}",
                     phase = CardioPhase.CLIMB,
                     durationSeconds = 45,
-                    speedCue = "Full stroke",
-                    resistanceCue = "Level 3"
+                    speedCue = "Full strokes • 60 SPM"
                 )
             )
             list.add(
@@ -170,8 +169,7 @@ object CardioGenerator {
                     label = "Sprint Climb ${round + 1}",
                     phase = CardioPhase.SPRINT,
                     durationSeconds = 30,
-                    speedCue = "Fast short strokes",
-                    resistanceCue = "Level 2"
+                    speedCue = "Fast short strokes • 80+ SPM"
                 )
             )
             list.add(
@@ -179,12 +177,11 @@ object CardioGenerator {
                     label = "Rest / Shakeout ${round + 1}",
                     phase = CardioPhase.RECOVERY,
                     durationSeconds = 45,
-                    speedCue = "Slow or step off",
-                    resistanceCue = "Level 1"
+                    speedCue = "Slow strokes or step off • 30 SPM"
                 )
             )
         }
-        list.add(CardioInterval("Cool-Down Climb", CardioPhase.COOL_DOWN, 120, speedCue = "Easy pace", resistanceCue = "Level 1"))
+        list.add(CardioInterval("Cool-Down Climb", CardioPhase.COOL_DOWN, 120, speedCue = "Easy full strokes • 35 SPM"))
         return list
     }
 
