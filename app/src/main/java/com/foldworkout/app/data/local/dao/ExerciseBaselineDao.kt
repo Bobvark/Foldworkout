@@ -36,6 +36,9 @@ interface ExerciseBaselineDao {
     @Query("UPDATE exercise_baselines SET lastWeightLbs = :weightLbs, maxWeightLbs = CASE WHEN :weightLbs > maxWeightLbs THEN :weightLbs ELSE maxWeightLbs END, targetReps = :reps WHERE exerciseName = :name")
     suspend fun updateWeightAndReps(name: String, weightLbs: Double, reps: Int)
 
+    @Query("UPDATE exercise_baselines SET defaultDurationSec = :durationSec, isTimeBased = 1 WHERE exerciseName = :name")
+    suspend fun updateDuration(name: String, durationSec: Int)
+
     @Query("UPDATE exercise_baselines SET isBlacklisted = :blacklisted WHERE exerciseName = :name")
     suspend fun setBlacklisted(name: String, blacklisted: Boolean)
 

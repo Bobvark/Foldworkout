@@ -12,6 +12,18 @@ object ExerciseClassifier {
         return cardioKeywords.any { lower.contains(it) }
     }
 
+    fun isTimeBasedExercise(name: String): Boolean {
+        val lower = name.lowercase()
+        return lower.contains("plank") ||
+            lower.contains("wall sit") ||
+            lower.contains("hold") ||
+            lower.contains("v-sit") ||
+            lower.contains("side bridge") ||
+            lower.contains("dead hang") ||
+            lower.contains("jump rope") ||
+            lower.contains("australian crawl")
+    }
+
     fun inferMuscleGroup(name: String): String {
         val lower = name.lowercase()
         return when {

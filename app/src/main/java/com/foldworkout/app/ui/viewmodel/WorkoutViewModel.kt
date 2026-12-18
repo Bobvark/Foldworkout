@@ -15,6 +15,7 @@ import com.foldworkout.app.data.local.entity.ExerciseBaselineEntity
 import com.foldworkout.app.data.local.entity.PlannedWorkoutEntity
 import com.foldworkout.app.data.local.entity.WorkoutLogEntity
 import com.foldworkout.app.domain.logic.CardioGenerator
+import com.foldworkout.app.domain.logic.ExerciseClassifier
 import com.foldworkout.app.domain.logic.FitbodCsvImporter
 import com.foldworkout.app.domain.logic.MediaManifestRepository
 import com.foldworkout.app.domain.logic.MockSeedGenerator
@@ -130,10 +131,10 @@ class WorkoutViewModel(application: Application) : AndroidViewModel(application)
         if (planned != null) {
             val a = runCatching {
                 json.decodeFromString(ListSerializer(CircuitExercisePlan.serializer()), planned.circuitAJson)
-            }.getOrDefault(emptyList())
+            }.getOrDefault(emptyList()).map { normalizeTimed(it) }
             val b = runCatching {
                 json.decodeFromString(ListSerializer(CircuitExercisePlan.serializer()), planned.circuitBJson)
-            }.getOrDefault(emptyList())
+            }.getOrDefault(emptyList()).map { normalizeTimed(it) }
             val c = runCatching {
                 json.decodeFromString(CardioPlan.serializer(), planned.cardioJson)
             }.getOrElse { CardioGenerator.generateRandomPlan() }
@@ -150,6 +151,17 @@ class WorkoutViewModel(application: Application) : AndroidViewModel(application)
             }
         }
         regenerateLocalSession()
+    }
+
+    private fun normalizeTimed(plan: CircuitExercisePlan): CircuitExercisePlan {
+        val timed = plan.isTimeBased || ExerciseClassifier.isTimeBasedExercise(plan.exerciseName)
+        return if (timed && plan.durationSeconds <= 0) {
+            plan.copy(isTimeBased = true, durationSeconds = 60)
+        } else if (timed) {
+            plan.copy(isTimeBased = true)
+        } else {
+            plan
+        }
     }
 
     fun regenerateLocalSession() {
@@ -231,6 +243,21 @@ class WorkoutViewModel(application: Application) : AndroidViewModel(application)
                 name = updated.exerciseName,
                 weightLbs = updated.weightLbs,
                 reps = newReps
+            )
+        }
+    }
+
+    fun adjustDuration(deltaSeconds: Int) {
+        val state = _session.value
+        val current = state.currentExercise ?: return
+        val newDuration = (current.durationSeconds + deltaSeconds).coerceAtLeast(10)
+        val updated = current.copy(isTimeBased = true, durationSeconds = newDuration)
+
+        updateExerciseInSession(state.activeCircuit, state.currentExerciseIndex, updated)
+        viewModelScope.launch {
+            db.exerciseBaselineDao().updateDuration(
+                name = updated.exerciseName,
+                durationSec = newDuration
             )
         }
     }

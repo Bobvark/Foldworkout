@@ -334,6 +334,60 @@
         "Take hold of the handles. Tip: Your upper arms should be positioned parallel to the floor; adjust the machine accordingly. This will be your starting position.",
         "Push the handles together slowly as you squeeze your chest in the middle. Breathe out during this part of the motion and hold the contraction for a second."
       ]
+    },
+    "Standing Dumbbell Shoulder Press": {
+      "asset": "exercises/dumbbell_shoulder_press.gif",
+      "cues": [
+        "While holding a dumbbell in each hand, sit on a military press bench or utility bench that has back support. Place the dumbbells upright on top of your thighs.",
+        "Now raise the dumbbells to shoulder height one at a time using your thighs to help propel them up into position.",
+        "Make sure to rotate your wrists so that the palms of your hands are facing forward. This is your starting position."
+      ]
+    },
+    "Seated Dumbbell Front Press": {
+      "asset": "exercises/dumbbell_shoulder_press.gif",
+      "cues": [
+        "While holding a dumbbell in each hand, sit on a military press bench or utility bench that has back support. Place the dumbbells upright on top of your thighs.",
+        "Now raise the dumbbells to shoulder height one at a time using your thighs to help propel them up into position.",
+        "Make sure to rotate your wrists so that the palms of your hands are facing forward. This is your starting position."
+      ]
+    },
+    "Dumbbell Standing Front Press": {
+      "asset": "exercises/dumbbell_shoulder_press.gif",
+      "cues": [
+        "While holding a dumbbell in each hand, sit on a military press bench or utility bench that has back support. Place the dumbbells upright on top of your thighs.",
+        "Now raise the dumbbells to shoulder height one at a time using your thighs to help propel them up into position.",
+        "Make sure to rotate your wrists so that the palms of your hands are facing forward. This is your starting position."
+      ]
+    },
+    "Dumbbell Seated Single Arm Shoulder Press": {
+      "asset": "exercises/dumbbell_shoulder_press.gif",
+      "cues": [
+        "While holding a dumbbell in each hand, sit on a military press bench or utility bench that has back support. Place the dumbbells upright on top of your thighs.",
+        "Now raise the dumbbells to shoulder height one at a time using your thighs to help propel them up into position.",
+        "Make sure to rotate your wrists so that the palms of your hands are facing forward. This is your starting position."
+      ]
+    },
+    "Standing Single Arm Dumbbell Shoulder Press": {
+      "asset": "exercises/dumbbell_shoulder_press.gif",
+      "cues": [
+        "While holding a dumbbell in each hand, sit on a military press bench or utility bench that has back support. Place the dumbbells upright on top of your thighs.",
+        "Now raise the dumbbells to shoulder height one at a time using your thighs to help propel them up into position.",
+        "Make sure to rotate your wrists so that the palms of your hands are facing forward. This is your starting position."
+      ]
+    },
+    "Stability Ball Plank": {
+      "asset": "exercises/plank.gif",
+      "cues": [
+        "Get into a prone position on the floor, supporting your weight on your toes and your forearms. Your arms are bent and directly below the shoulder.",
+        "Keep your body straight at all times, and hold this position as long as possible. To increase difficulty, an arm or leg can be raised."
+      ]
+    },
+    "Forward Stability Ball Plank": {
+      "asset": "exercises/plank.gif",
+      "cues": [
+        "Get into a prone position on the floor, supporting your weight on your toes and your forearms. Your arms are bent and directly below the shoulder.",
+        "Keep your body straight at all times, and hold this position as long as possible. To increase difficulty, an arm or leg can be raised."
+      ]
     }
   }
 }

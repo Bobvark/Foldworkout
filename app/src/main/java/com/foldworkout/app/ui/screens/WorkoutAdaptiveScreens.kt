@@ -1,5 +1,7 @@
 package com.foldworkout.app.ui.screens
 
+import android.media.AudioManager
+import android.media.ToneGenerator
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -55,8 +57,10 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.windowsizeclass.WindowSizeClass
 import androidx.compose.material3.windowsizeclass.WindowWidthSizeClass
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -290,7 +294,8 @@ private fun CompactStrengthCoverScreen(
             WeightAndRepControls(
                 exercise = exercise,
                 onAdjustWeight = { viewModel.adjustWeight(it) },
-                onAdjustReps = { viewModel.adjustReps(it) }
+                onAdjustReps = { viewModel.adjustReps(it) },
+                onAdjustDuration = { viewModel.adjustDuration(it) }
             )
 
             // Compact Quick Actions
@@ -417,10 +422,10 @@ private fun ExpandedStrengthTwoPane(
                             )
                         }
                         Text(
-                            text = if (item.isBodyweight && item.weightLbs == 0.0) {
-                                "${item.reps} reps"
-                            } else {
-                                "${formatWeight(item.weightLbs)} lb × ${item.reps}"
+                            text = when {
+                                item.isTimeBased -> "${item.durationSeconds}s"
+                                item.isBodyweight && item.weightLbs == 0.0 -> "${item.reps} reps"
+                                else -> "${formatWeight(item.weightLbs)} lb × ${item.reps}"
                             },
                             style = MaterialTheme.typography.labelLarge,
                             fontWeight = FontWeight.Bold
@@ -501,7 +506,8 @@ private fun ExpandedStrengthTwoPane(
             WeightAndRepControls(
                 exercise = exercise,
                 onAdjustWeight = { viewModel.adjustWeight(it) },
-                onAdjustReps = { viewModel.adjustReps(it) }
+                onAdjustReps = { viewModel.adjustReps(it) },
+                onAdjustDuration = { viewModel.adjustDuration(it) }
             )
 
             Row(
@@ -602,13 +608,14 @@ private fun BaselineSummaryRow(baseline: ExerciseBaselineEntity) {
 private fun WeightAndRepControls(
     exercise: CircuitExercisePlan,
     onAdjustWeight: (Double) -> Unit,
-    onAdjustReps: (Int) -> Unit
+    onAdjustReps: (Int) -> Unit,
+    onAdjustDuration: (Int) -> Unit
 ) {
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        // Weight Card
+        // Weight Card (2x2 button grid so -5 / +5 are always visible even on narrow cover screen)
         Surface(
             modifier = Modifier.weight(1f),
             shape = RoundedCornerShape(14.dp),
@@ -625,60 +632,162 @@ private fun WeightAndRepControls(
                     fontWeight = FontWeight.Bold
                 )
                 Spacer(modifier = Modifier.height(6.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    FilledTonalButton(
-                        onClick = { onAdjustWeight(-5.0) },
-                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
-                    ) { Text("-5") }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
                     FilledTonalButton(
                         onClick = { onAdjustWeight(-2.5) },
-                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
+                        contentPadding = PaddingValues(horizontal = 4.dp, vertical = 4.dp),
+                        modifier = Modifier.weight(1f)
                     ) {
-                        Icon(Icons.Default.ArrowDownward, contentDescription = "-2.5", modifier = Modifier.size(16.dp))
+                        Icon(Icons.Default.ArrowDownward, contentDescription = "-2.5", modifier = Modifier.size(14.dp))
+                        Spacer(modifier = Modifier.width(2.dp))
+                        Text("2.5", fontSize = 12.sp, maxLines = 1)
                     }
                     FilledTonalButton(
                         onClick = { onAdjustWeight(2.5) },
-                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
+                        contentPadding = PaddingValues(horizontal = 4.dp, vertical = 4.dp),
+                        modifier = Modifier.weight(1f)
                     ) {
-                        Icon(Icons.Default.ArrowUpward, contentDescription = "+2.5", modifier = Modifier.size(16.dp))
+                        Icon(Icons.Default.ArrowUpward, contentDescription = "+2.5", modifier = Modifier.size(14.dp))
+                        Spacer(modifier = Modifier.width(2.dp))
+                        Text("2.5", fontSize = 12.sp, maxLines = 1)
                     }
+                }
+                Spacer(modifier = Modifier.height(4.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    FilledTonalButton(
+                        onClick = { onAdjustWeight(-5.0) },
+                        contentPadding = PaddingValues(horizontal = 4.dp, vertical = 4.dp),
+                        modifier = Modifier.weight(1f)
+                    ) { Text("-5 lb", fontSize = 12.sp, maxLines = 1) }
                     FilledTonalButton(
                         onClick = { onAdjustWeight(5.0) },
-                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
-                    ) { Text("+5") }
+                        contentPadding = PaddingValues(horizontal = 4.dp, vertical = 4.dp),
+                        modifier = Modifier.weight(1f)
+                    ) { Text("+5 lb", fontSize = 12.sp, maxLines = 1) }
                 }
             }
         }
 
-        // Reps Card
+        // Reps OR Hold Timer Card
         Surface(
-            modifier = Modifier.weight(0.75f),
+            modifier = Modifier.weight(1f),
             shape = RoundedCornerShape(14.dp),
             color = MaterialTheme.colorScheme.surface
         ) {
-            Column(
-                modifier = Modifier.padding(10.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                Text("REPS", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text(
-                    text = "${exercise.reps}",
-                    style = MaterialTheme.typography.headlineSmall,
-                    fontWeight = FontWeight.Bold
-                )
-                Spacer(modifier = Modifier.height(6.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilledTonalButton(
-                        onClick = { onAdjustReps(-1) },
-                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
-                    ) {
-                        Icon(Icons.Default.ArrowDownward, contentDescription = "Decrease reps", modifier = Modifier.size(16.dp))
+            if (exercise.isTimeBased) {
+                val targetSec = exercise.durationSeconds.coerceAtLeast(10)
+                var remainingSec by remember(exercise.exerciseName, targetSec) { mutableIntStateOf(targetSec) }
+                var isTimerRunning by remember(exercise.exerciseName) { mutableStateOf(false) }
+
+                LaunchedEffect(isTimerRunning, exercise.exerciseName) {
+                    if (isTimerRunning) {
+                        while (remainingSec > 0) {
+                            kotlinx.coroutines.delay(1000L)
+                            remainingSec -= 1
+                        }
+                        isTimerRunning = false
+                        runCatching {
+                            ToneGenerator(AudioManager.STREAM_NOTIFICATION, 85)
+                                .startTone(ToneGenerator.TONE_PROP_ACK, 300)
+                        }
                     }
-                    FilledTonalButton(
-                        onClick = { onAdjustReps(1) },
-                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
+                }
+
+                Column(
+                    modifier = Modifier.padding(10.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Text("HOLD TIMER", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                    Text(
+                        text = formatSeconds(remainingSec),
+                        style = MaterialTheme.typography.headlineSmall,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        Icon(Icons.Default.ArrowUpward, contentDescription = "Increase reps", modifier = Modifier.size(16.dp))
+                        FilledTonalButton(
+                            onClick = {
+                                isTimerRunning = false
+                                onAdjustDuration(-5)
+                            },
+                            contentPadding = PaddingValues(horizontal = 4.dp, vertical = 4.dp),
+                            modifier = Modifier.weight(1f)
+                        ) { Text("-5s", fontSize = 12.sp, maxLines = 1) }
+                        FilledTonalButton(
+                            onClick = {
+                                isTimerRunning = false
+                                onAdjustDuration(5)
+                            },
+                            contentPadding = PaddingValues(horizontal = 4.dp, vertical = 4.dp),
+                            modifier = Modifier.weight(1f)
+                        ) { Text("+5s", fontSize = 12.sp, maxLines = 1) }
+                    }
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Button(
+                            onClick = {
+                                if (remainingSec <= 0) remainingSec = targetSec
+                                isTimerRunning = !isTimerRunning
+                            },
+                            contentPadding = PaddingValues(horizontal = 6.dp, vertical = 4.dp),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Icon(
+                                if (isTimerRunning) Icons.Default.Pause else Icons.Default.PlayArrow,
+                                contentDescription = if (isTimerRunning) "Pause" else "Start",
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(modifier = Modifier.width(2.dp))
+                            Text(if (isTimerRunning) "Pause" else "Start", fontSize = 12.sp, maxLines = 1)
+                        }
+                        FilledTonalButton(
+                            onClick = {
+                                isTimerRunning = false
+                                remainingSec = targetSec
+                            },
+                            contentPadding = PaddingValues(horizontal = 4.dp, vertical = 4.dp)
+                        ) {
+                            Icon(Icons.Default.Refresh, contentDescription = "Reset timer", modifier = Modifier.size(16.dp))
+                        }
+                    }
+                }
+            } else {
+                Column(
+                    modifier = Modifier.padding(10.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Text("REPS", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(
+                        text = "${exercise.reps}",
+                        style = MaterialTheme.typography.headlineSmall,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FilledTonalButton(
+                            onClick = { onAdjustReps(-1) },
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
+                        ) {
+                            Icon(Icons.Default.ArrowDownward, contentDescription = "Decrease reps", modifier = Modifier.size(16.dp))
+                        }
+                        FilledTonalButton(
+                            onClick = { onAdjustReps(1) },
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
+                        ) {
+                            Icon(Icons.Default.ArrowUpward, contentDescription = "Increase reps", modifier = Modifier.size(16.dp))
+                        }
                     }
                 }
             }

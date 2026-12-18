@@ -105,6 +105,12 @@ object WorkoutGenerator {
     }
 
     fun ExerciseBaselineEntity.toPlan(): CircuitExercisePlan {
+        val timed = isTimeBased || ExerciseClassifier.isTimeBasedExercise(exerciseName)
+        val duration = if (timed) {
+            if (defaultDurationSec > 0) defaultDurationSec else 60
+        } else {
+            defaultDurationSec
+        }
         return CircuitExercisePlan(
             exerciseName = exerciseName,
             muscleGroup = muscleGroup,
@@ -112,8 +118,8 @@ object WorkoutGenerator {
             weightLbs = lastWeightLbs,
             reps = targetReps.coerceAtLeast(1),
             isBodyweight = isBodyweight,
-            isTimeBased = isTimeBased,
-            durationSeconds = defaultDurationSec
+            isTimeBased = timed,
+            durationSeconds = duration
         )
     }
 }
