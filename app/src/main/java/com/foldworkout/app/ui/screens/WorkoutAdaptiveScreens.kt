@@ -25,12 +25,14 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.Block
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Healing
@@ -51,7 +53,9 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.windowsizeclass.WindowSizeClass
@@ -71,6 +75,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -305,7 +310,9 @@ private fun CompactStrengthCoverScreen(
             WeightAndRepControls(
                 exercise = exercise,
                 onAdjustWeight = { viewModel.adjustWeight(it) },
+                onSetWeightDirect = { viewModel.setWeightDirect(it) },
                 onAdjustReps = { viewModel.adjustReps(it) },
+                onSetRepsDirect = { viewModel.setRepsDirect(it) },
                 onAdjustDuration = { viewModel.adjustDuration(it) }
             )
 
@@ -522,7 +529,9 @@ private fun ExpandedStrengthTwoPane(
                 WeightAndRepControls(
                     exercise = exercise,
                     onAdjustWeight = { viewModel.adjustWeight(it) },
+                    onSetWeightDirect = { viewModel.setWeightDirect(it) },
                     onAdjustReps = { viewModel.adjustReps(it) },
+                    onSetRepsDirect = { viewModel.setRepsDirect(it) },
                     onAdjustDuration = { viewModel.adjustDuration(it) }
                 )
 
@@ -627,16 +636,81 @@ private fun BaselineSummaryRow(baseline: ExerciseBaselineEntity) {
 private fun WeightAndRepControls(
     exercise: CircuitExercisePlan,
     onAdjustWeight: (Double) -> Unit,
+    onSetWeightDirect: (Double) -> Unit,
     onAdjustReps: (Int) -> Unit,
+    onSetRepsDirect: (Int) -> Unit,
     onAdjustDuration: (Int) -> Unit
 ) {
+    var showWeightInput by remember { mutableStateOf(false) }
+    var showRepsInput by remember { mutableStateOf(false) }
+
+    if (showWeightInput) {
+        var text by remember(exercise.exerciseName) {
+            mutableStateOf(if (exercise.weightLbs > 0.0) formatWeight(exercise.weightLbs) else "")
+        }
+        AlertDialog(
+            onDismissRequest = { showWeightInput = false },
+            title = { Text("Enter Weight (lbs)") },
+            text = {
+                OutlinedTextField(
+                    value = text,
+                    onValueChange = { text = it },
+                    label = { Text("Weight in lbs (0 for bodyweight)") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            },
+            confirmButton = {
+                Button(onClick = {
+                    val parsed = text.trim().toDoubleOrNull()
+                    if (parsed != null) onSetWeightDirect(parsed)
+                    showWeightInput = false
+                }) { Text("Save") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showWeightInput = false }) { Text("Cancel") }
+            }
+        )
+    }
+
+    if (showRepsInput) {
+        var text by remember(exercise.exerciseName) {
+            mutableStateOf(exercise.reps.toString())
+        }
+        AlertDialog(
+            onDismissRequest = { showRepsInput = false },
+            title = { Text("Enter Reps") },
+            text = {
+                OutlinedTextField(
+                    value = text,
+                    onValueChange = { text = it },
+                    label = { Text("Target reps") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            },
+            confirmButton = {
+                Button(onClick = {
+                    val parsed = text.trim().toIntOrNull()
+                    if (parsed != null) onSetRepsDirect(parsed)
+                    showRepsInput = false
+                }) { Text("Save") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showRepsInput = false }) { Text("Cancel") }
+            }
+        )
+    }
+
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        // Weight Card (2x2 button grid so -5 / +5 are always visible even on narrow cover screen)
+        // Weight Card (3 rows: ±2.5, ±5, ±10 + tap weight to type directly)
         Surface(
-            modifier = Modifier.weight(1f),
+            modifier = Modifier.weight(1.1f),
             shape = RoundedCornerShape(14.dp),
             color = MaterialTheme.colorScheme.surface
         ) {
@@ -644,12 +718,26 @@ private fun WeightAndRepControls(
                 modifier = Modifier.padding(10.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                Text("WEIGHT", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text(
-                    text = if (exercise.weightLbs <= 0.0) "BW" else "${formatWeight(exercise.weightLbs)} lb",
-                    style = MaterialTheme.typography.headlineSmall,
-                    fontWeight = FontWeight.Bold
-                )
+                Text("WEIGHT (TAP TO TYPE)", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Row(
+                    modifier = Modifier
+                        .clickable { showWeightInput = true }
+                        .padding(vertical = 4.dp, horizontal = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Text(
+                        text = if (exercise.weightLbs <= 0.0) "BW" else "${formatWeight(exercise.weightLbs)} lb",
+                        style = MaterialTheme.typography.headlineSmall,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Icon(
+                        imageVector = Icons.Default.Edit,
+                        contentDescription = "Type weight",
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(16.dp)
+                    )
+                }
                 Spacer(modifier = Modifier.height(6.dp))
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -658,23 +746,15 @@ private fun WeightAndRepControls(
                     FilledTonalButton(
                         onClick = { onAdjustWeight(-2.5) },
                         contentPadding = PaddingValues(horizontal = 4.dp, vertical = 4.dp),
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        Icon(Icons.Default.ArrowDownward, contentDescription = "-2.5", modifier = Modifier.size(14.dp))
-                        Spacer(modifier = Modifier.width(2.dp))
-                        Text("2.5", fontSize = 12.sp, maxLines = 1)
-                    }
+                        modifier = Modifier.weight(1f).height(44.dp)
+                    ) { Text("-2.5", fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1) }
                     FilledTonalButton(
                         onClick = { onAdjustWeight(2.5) },
                         contentPadding = PaddingValues(horizontal = 4.dp, vertical = 4.dp),
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        Icon(Icons.Default.ArrowUpward, contentDescription = "+2.5", modifier = Modifier.size(14.dp))
-                        Spacer(modifier = Modifier.width(2.dp))
-                        Text("2.5", fontSize = 12.sp, maxLines = 1)
-                    }
+                        modifier = Modifier.weight(1f).height(44.dp)
+                    ) { Text("+2.5", fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1) }
                 }
-                Spacer(modifier = Modifier.height(4.dp))
+                Spacer(modifier = Modifier.height(6.dp))
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -682,13 +762,29 @@ private fun WeightAndRepControls(
                     FilledTonalButton(
                         onClick = { onAdjustWeight(-5.0) },
                         contentPadding = PaddingValues(horizontal = 4.dp, vertical = 4.dp),
-                        modifier = Modifier.weight(1f)
-                    ) { Text("-5 lb", fontSize = 12.sp, maxLines = 1) }
+                        modifier = Modifier.weight(1f).height(44.dp)
+                    ) { Text("-5", fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1) }
                     FilledTonalButton(
                         onClick = { onAdjustWeight(5.0) },
                         contentPadding = PaddingValues(horizontal = 4.dp, vertical = 4.dp),
-                        modifier = Modifier.weight(1f)
-                    ) { Text("+5 lb", fontSize = 12.sp, maxLines = 1) }
+                        modifier = Modifier.weight(1f).height(44.dp)
+                    ) { Text("+5", fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1) }
+                }
+                Spacer(modifier = Modifier.height(6.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    FilledTonalButton(
+                        onClick = { onAdjustWeight(-10.0) },
+                        contentPadding = PaddingValues(horizontal = 4.dp, vertical = 4.dp),
+                        modifier = Modifier.weight(1f).height(44.dp)
+                    ) { Text("-10", fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1) }
+                    FilledTonalButton(
+                        onClick = { onAdjustWeight(10.0) },
+                        contentPadding = PaddingValues(horizontal = 4.dp, vertical = 4.dp),
+                        modifier = Modifier.weight(1f).height(44.dp)
+                    ) { Text("+10", fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1) }
                 }
             }
         }
@@ -813,25 +909,44 @@ private fun WeightAndRepControls(
                     modifier = Modifier.padding(10.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    Text("REPS", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text(
-                        text = "${exercise.reps}",
-                        style = MaterialTheme.typography.headlineSmall,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Spacer(modifier = Modifier.height(6.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("REPS (TAP TO TYPE)", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Row(
+                        modifier = Modifier
+                            .clickable { showRepsInput = true }
+                            .padding(vertical = 4.dp, horizontal = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Text(
+                            text = "${exercise.reps}",
+                            style = MaterialTheme.typography.headlineSmall,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Icon(
+                            imageVector = Icons.Default.Edit,
+                            contentDescription = "Type reps",
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
                         FilledTonalButton(
                             onClick = { onAdjustReps(-1) },
-                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
+                            modifier = Modifier.weight(1f).height(54.dp)
                         ) {
-                            Icon(Icons.Default.ArrowDownward, contentDescription = "Decrease reps", modifier = Modifier.size(16.dp))
+                            Icon(Icons.Default.ArrowDownward, contentDescription = "Decrease reps", modifier = Modifier.size(22.dp))
                         }
                         FilledTonalButton(
                             onClick = { onAdjustReps(1) },
-                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
+                            modifier = Modifier.weight(1f).height(54.dp)
                         ) {
-                            Icon(Icons.Default.ArrowUpward, contentDescription = "Increase reps", modifier = Modifier.size(16.dp))
+                            Icon(Icons.Default.ArrowUpward, contentDescription = "Increase reps", modifier = Modifier.size(22.dp))
                         }
                     }
                 }

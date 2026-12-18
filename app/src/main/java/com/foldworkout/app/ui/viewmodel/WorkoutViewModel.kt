@@ -259,9 +259,14 @@ class WorkoutViewModel(application: Application) : AndroidViewModel(application)
     }
 
     fun adjustWeight(deltaLbs: Double) {
+        val current = _session.value.currentExercise ?: return
+        setWeightDirect(current.weightLbs + deltaLbs)
+    }
+
+    fun setWeightDirect(weightLbs: Double) {
         val state = _session.value
         val current = state.currentExercise ?: return
-        val newWeight = (current.weightLbs + deltaLbs).coerceAtLeast(0.0)
+        val newWeight = weightLbs.coerceAtLeast(0.0)
         val updated = current.copy(weightLbs = newWeight, isBodyweight = newWeight == 0.0)
 
         updateExerciseInSession(state.activeCircuit, state.currentExerciseIndex, updated)
@@ -275,9 +280,14 @@ class WorkoutViewModel(application: Application) : AndroidViewModel(application)
     }
 
     fun adjustReps(delta: Int) {
+        val current = _session.value.currentExercise ?: return
+        setRepsDirect(current.reps + delta)
+    }
+
+    fun setRepsDirect(reps: Int) {
         val state = _session.value
         val current = state.currentExercise ?: return
-        val newReps = (current.reps + delta).coerceAtLeast(1)
+        val newReps = reps.coerceAtLeast(1)
         val updated = current.copy(reps = newReps)
 
         updateExerciseInSession(state.activeCircuit, state.currentExerciseIndex, updated)
