@@ -107,8 +107,19 @@ class LlmWorkoutService {
             .map { it.muscleGroup }
             .distinct()
 
+        val availableEquipment = listOf(
+            "Mikolo Half Squat Rack with Pull-Up Bar & Landmine Attachment",
+            "Olympic Barbell & Weight Plates",
+            "Adjustable Dumbbells + Hex Dumbbells",
+            "Flat/Incline/Decline Adjustable Bench + Decline Ab Bench",
+            "Pacific Fitness Multi-Gym (Lat Pulldown, Low Cable Row, Pec Deck/Fly, Machine Chest Press, Leg Extension)",
+            "Resistance Bands & Foam Roller",
+            "Cardio: Precor Elliptical, Marcy Spin Bike, MaxiClimber XL, Rowing Machine, Bowflex Max Trainer, Sole Treadmill, Jump Rope, Everlast Punching Bag"
+        )
+
         val payload = buildJsonObject {
             put("today", JsonPrimitive(today.toString()))
+            put("userHomeGymEquipment", JsonArray(availableEquipment.map { JsonPrimitive(it) }))
             put("recentLogs2Weeks", JsonArray(compactLogs))
             put("avoidOrDeprioritizeMusclesWorkedLastSession", JsonArray(lastSessionMuscles.map { JsonPrimitive(it) }))
             put("availableExercises", JsonArray(available))

@@ -171,13 +171,15 @@ class WorkoutViewModel(application: Application) : AndroidViewModel(application)
             db.workoutLogDao().insertAll(seedLogs)
             val s = db.appSettingsDao().get() ?: AppSettingsEntity()
             db.appSettingsDao().upsert(s.copy(csvSeeded = true))
-        } else if (existingSettings?.csvSeeded == false) {
+        } else {
             seedBaselines.forEach { seed ->
                 if (db.exerciseBaselineDao().getByName(seed.exerciseName) == null) {
                     db.exerciseBaselineDao().upsert(seed)
                 }
             }
-            db.appSettingsDao().upsert((existingSettings).copy(csvSeeded = true))
+            if (existingSettings?.csvSeeded == false) {
+                db.appSettingsDao().upsert(existingSettings.copy(csvSeeded = true))
+            }
         }
         loadOrCreateSession()
     }
