@@ -109,11 +109,11 @@ class LlmWorkoutService {
 
         val availableEquipment = listOf(
             "Mikolo Half Squat Rack with Pull-Up Bar & Landmine Attachment",
-            "Olympic Barbell & Weight Plates",
-            "Adjustable Dumbbells + Hex Dumbbells",
-            "Flat/Incline/Decline Adjustable Bench + Decline Ab Bench",
+            "Olympic/Long Barbell & Weight Plates + EZ-Bar (Curl Bar) with Plates",
+            "Adjustable Dumbbells (pair), 2 Plate-Loaded Dumbbell Handles, 2x 12 lb Dumbbells, 1x 20 lb & 1x 25 lb Single Dumbbells",
+            "Flat/Incline/Decline Adjustable Bench + Decline/Incline Sit-Up Bench",
             "Pacific Fitness Multi-Gym (Lat Pulldown, Low Cable Row, Pec Deck/Fly, Machine Chest Press, Leg Extension)",
-            "Resistance Bands & Foam Roller",
+            "Resistance Bands, Dip Belt & Foam Roller",
             "Cardio: Precor Elliptical, Marcy Spin Bike, MaxiClimber XL, Rowing Machine, Bowflex Max Trainer, Sole Treadmill, Jump Rope, Everlast Punching Bag"
         )
 

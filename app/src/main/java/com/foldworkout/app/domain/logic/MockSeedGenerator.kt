@@ -64,6 +64,10 @@ object MockSeedGenerator {
             ExerciseBaselineEntity("Dumbbell Bent Over Reverse Fly", "Shoulders", "Dumbbell", 12.0, 12.0, 12, 12, lastPerformedDate = today),
 
             // Arms
+            ExerciseBaselineEntity("EZ-Bar Curl", "Arms", "EZ-Bar", 45.0, 50.0, 10, 10, lastPerformedDate = today),
+            ExerciseBaselineEntity("Incline EZ-Bar Curl", "Arms", "EZ-Bar", 40.0, 40.0, 8, 8, lastPerformedDate = today),
+            ExerciseBaselineEntity("EZ-Bar Overhead Tricep Extension", "Arms", "EZ-Bar", 40.0, 40.0, 8, 8, lastPerformedDate = today),
+            ExerciseBaselineEntity("EZ-Bar Reverse Grip Curl", "Arms", "EZ-Bar", 30.0, 30.0, 12, 12, lastPerformedDate = today),
             ExerciseBaselineEntity("Hammer Curls", "Arms", "Dumbbell", 20.0, 25.0, 12, 10, lastPerformedDate = today),
             ExerciseBaselineEntity("Dumbbell Bicep Curl", "Arms", "Dumbbell", 25.0, 25.0, 8, 9, lastPerformedDate = today),
             ExerciseBaselineEntity("Barbell Curl", "Arms", "Barbell", 45.0, 45.0, 10, 10, lastPerformedDate = today),
@@ -71,7 +75,8 @@ object MockSeedGenerator {
             ExerciseBaselineEntity("Dumbbell Skullcrusher", "Arms", "Dumbbell", 15.0, 15.0, 10, 10, lastPerformedDate = today),
             ExerciseBaselineEntity("Bench Dip", "Arms", "Bodyweight", 0.0, 0.0, 12, 12, isBodyweight = true, lastPerformedDate = today),
 
-            // Core (Decline/Ab Bench, Pull-Up Bar, Landmine, Dumbbell)
+            // Core (Decline/Incline Sit-Up Bench, Pull-Up Bar, Landmine, Dumbbell)
+            ExerciseBaselineEntity("Sit Up", "Core", "Bodyweight", 0.0, 0.0, 12, 12, isBodyweight = true, lastPerformedDate = today),
             ExerciseBaselineEntity("Hanging Knee Raise", "Core", "Bodyweight", 0.0, 0.0, 10, 10, isBodyweight = true, lastPerformedDate = today),
             ExerciseBaselineEntity("Hanging Leg Raise", "Core", "Bodyweight", 0.0, 0.0, 8, 8, isBodyweight = true, lastPerformedDate = today),
             ExerciseBaselineEntity("Landmine Core Rotation", "Core", "Landmine", 30.0, 30.0, 12, 12, lastPerformedDate = today),
