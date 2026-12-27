@@ -30,6 +30,8 @@ import com.foldworkout.app.domain.model.ExerciseMediaEntry
 import com.foldworkout.app.service.CardioTimerService
 import com.foldworkout.app.service.CardioTimerState
 import com.foldworkout.app.service.CardioTimerStateHolder
+import com.foldworkout.app.service.PhoneWearSyncManager
+import com.foldworkout.app.service.WearActionBus
 import com.foldworkout.app.service.WorkoutAlarmReceiver
 import com.foldworkout.app.service.WorkoutAlarmScheduler
 import kotlinx.coroutines.Dispatchers
@@ -155,6 +157,25 @@ class WorkoutViewModel(application: Application) : AndroidViewModel(application)
                     _watchHeartRateBpm.value = healthConnectManager.readLatestHeartRateBpm()
                 }
                 delay(15_000L)
+            }
+        }
+        viewModelScope.launch {
+            _session.collect { state ->
+                if (!state.isLoading) {
+                    PhoneWearSyncManager.pushState(getApplication(), state)
+                }
+            }
+        }
+        viewModelScope.launch {
+            WearActionBus.actions.collect { action ->
+                when (action) {
+                    "WEIGHT_MINUS_5" -> adjustWeight(-5.0)
+                    "WEIGHT_PLUS_5" -> adjustWeight(5.0)
+                    "REPS_MINUS_1" -> adjustReps(-1)
+                    "REPS_PLUS_1" -> adjustReps(1)
+                    "DONE_SET" -> completeCurrentSet()
+                    "REQUEST_SYNC" -> PhoneWearSyncManager.pushState(getApplication(), _session.value)
+                }
             }
         }
     }

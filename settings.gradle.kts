@@ -20,4 +20,4 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "FoldWorkout"
-include(":app")
+include(":app", ":wear")

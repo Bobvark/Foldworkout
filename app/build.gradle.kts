@@ -76,6 +76,7 @@ dependencies {
     implementation(libs.androidx.security.crypto)
     implementation(libs.androidx.media)
     implementation(libs.androidx.health.connect)
+    implementation(libs.play.services.wearable)
 
     implementation(libs.coil.compose)
     implementation(libs.coil.gif)

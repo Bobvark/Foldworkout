@@ -15,6 +15,8 @@ kotlinxSerialization = "1.8.0"
 securityCrypto = "1.1.0-alpha06"
 media = "1.7.0"
 healthConnect = "1.1.0-alpha11"
+playServicesWearable = "19.0.0"
+wearCompose = "1.4.1"
 junit = "4.13.2"
 coroutines = "1.10.1"
 
@@ -39,6 +41,9 @@ androidx-work-runtime-ktx = { group = "androidx.work", name = "work-runtime-ktx"
 androidx-security-crypto = { group = "androidx.security", name = "security-crypto", version.ref = "securityCrypto" }
 androidx-media = { group = "androidx.media", name = "media", version.ref = "media" }
 androidx-health-connect = { group = "androidx.health.connect", name = "connect-client", version.ref = "healthConnect" }
+play-services-wearable = { group = "com.google.android.gms", name = "play-services-wearable", version.ref = "playServicesWearable" }
+androidx-wear-compose-material = { group = "androidx.wear.compose", name = "compose-material", version.ref = "wearCompose" }
+androidx-wear-compose-foundation = { group = "androidx.wear.compose", name = "compose-foundation", version.ref = "wearCompose" }
 coil-compose = { group = "io.coil-kt", name = "coil-compose", version.ref = "coil" }
 coil-gif = { group = "io.coil-kt", name = "coil-gif", version.ref = "coil" }
 okhttp = { group = "com.squareup.okhttp3", name = "okhttp", version.ref = "okhttp" }
