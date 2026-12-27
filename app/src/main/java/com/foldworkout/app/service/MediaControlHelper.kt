@@ -15,6 +15,8 @@ data class MusicAppOption(
 object MediaControlHelper {
 
     private val knownMusicPackages = listOf(
+        "app.morphe.android.apps.youtube.music",
+        "app.revanced.android.apps.youtube.music",
         "com.spotify.music",
         "com.google.android.apps.youtube.music",
         "com.apple.android.music",
