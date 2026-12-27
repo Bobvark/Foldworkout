@@ -345,6 +345,7 @@ class CardioTimerService : Service(), TextToSpeech.OnInitListener {
     private fun updateNotification() {
         val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         nm.notify(NOTIFICATION_ID, buildNotification(CardioTimerStateHolder.state.value))
+        PhoneWearSyncManager.pushCardioTick(this, CardioTimerStateHolder.state.value)
     }
 
     private fun buildNotification(state: CardioTimerState): Notification {

@@ -174,6 +174,12 @@ class WorkoutViewModel(application: Application) : AndroidViewModel(application)
                     "REPS_MINUS_1" -> adjustReps(-1)
                     "REPS_PLUS_1" -> adjustReps(1)
                     "DONE_SET" -> completeCurrentSet()
+                    "CARDIO_START" -> startCardioTimer()
+                    "CARDIO_TOGGLE_PAUSE" -> toggleCardioPause()
+                    "CARDIO_NEXT" -> nextCardioInterval()
+                    "CARDIO_QUIT_EARLY" -> quitCardioEarlyAndSave()
+                    "CARDIO_SKIP" -> skipCardioAndFinish()
+                    "CARDIO_FINISH" -> finishWorkout(cardioCompleted = true)
                     "REQUEST_SYNC" -> PhoneWearSyncManager.pushState(getApplication(), _session.value)
                 }
             }

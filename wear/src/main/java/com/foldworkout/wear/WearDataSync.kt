@@ -18,6 +18,15 @@ data class WearWorkoutState(
     val isTimeBased: Boolean = false,
     val durationSeconds: Int = 0,
     val stage: String = "STRENGTH",
+    val cardioMachine: String = "",
+    val cardioIsActive: Boolean = false,
+    val cardioIsRunning: Boolean = false,
+    val cardioIsCompleted: Boolean = false,
+    val cardioPhase: String = "",
+    val cardioLabel: String = "",
+    val cardioRemainingSec: Int = 0,
+    val cardioElapsedSec: Int = 0,
+    val cardioCue: String = "",
     val isConnected: Boolean = false
 )
 
@@ -34,6 +43,15 @@ object WearWorkoutStore {
             isTimeBased = map.getBoolean("isTimeBased", false),
             durationSeconds = map.getInt("durationSeconds", 0),
             stage = map.getString("stage") ?: "STRENGTH",
+            cardioMachine = map.getString("cardioMachine") ?: "",
+            cardioIsActive = map.getBoolean("cardioIsActive", false),
+            cardioIsRunning = map.getBoolean("cardioIsRunning", false),
+            cardioIsCompleted = map.getBoolean("cardioIsCompleted", false),
+            cardioPhase = map.getString("cardioPhase") ?: "",
+            cardioLabel = map.getString("cardioLabel") ?: "",
+            cardioRemainingSec = map.getInt("cardioRemainingSec", 0),
+            cardioElapsedSec = map.getInt("cardioElapsedSec", 0),
+            cardioCue = map.getString("cardioCue") ?: "",
             isConnected = true
         )
     }

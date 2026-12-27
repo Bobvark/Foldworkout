@@ -5,8 +5,8 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -22,6 +22,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -62,119 +63,291 @@ private fun WearWorkoutScreen() {
         WearActionSender.pullLatestState(context)
     }
 
+    val isCardio = state.cardioIsActive || state.stage == "CARDIO_READY" || state.stage == "CARDIO_ACTIVE"
+
     Scaffold(
         timeText = { TimeText() }
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(Color(0xFF0B0F19))
-                .padding(horizontal = 14.dp, vertical = 18.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.SpaceBetween
+        if (isCardio) {
+            WearCardioContent(
+                state = state,
+                onStart = { WearActionSender.sendAction(context, "CARDIO_START") },
+                onTogglePause = { WearActionSender.sendAction(context, "CARDIO_TOGGLE_PAUSE") },
+                onNext = { WearActionSender.sendAction(context, "CARDIO_NEXT") },
+                onQuitEarly = { WearActionSender.sendAction(context, "CARDIO_QUIT_EARLY") },
+                onSkip = { WearActionSender.sendAction(context, "CARDIO_SKIP") },
+                onFinish = { WearActionSender.sendAction(context, "CARDIO_FINISH") }
+            )
+        } else {
+            WearStrengthContent(state = state)
+        }
+    }
+}
+
+@Composable
+private fun WearStrengthContent(state: WearWorkoutState) {
+    val context = LocalContext.current
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color(0xFF0B0F19))
+            .padding(horizontal = 14.dp, vertical = 18.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.SpaceBetween
+    ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(
+                text = state.roundLabel,
+                fontSize = 10.sp,
+                color = Color(0xFF4ADE80),
+                maxLines = 1
+            )
+            Text(
+                text = state.exerciseName,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Bold,
+                color = Color.White,
+                textAlign = TextAlign.Center,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            // Exercise Name & Round
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Button(
+                onClick = { WearActionSender.sendAction(context, "WEIGHT_MINUS_5") },
+                modifier = Modifier.size(40.dp),
+                shape = CircleShape,
+                colors = ButtonDefaults.secondaryButtonColors()
+            ) {
+                Text("-5", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+            }
+
+            Text(
+                text = if (state.weightLbs <= 0.0) "BW" else "${formatWearWeight(state.weightLbs)} lb",
+                fontSize = 15.sp,
+                fontWeight = FontWeight.Bold,
+                color = Color.White
+            )
+
+            Button(
+                onClick = { WearActionSender.sendAction(context, "WEIGHT_PLUS_5") },
+                modifier = Modifier.size(40.dp),
+                shape = CircleShape,
+                colors = ButtonDefaults.secondaryButtonColors()
+            ) {
+                Text("+5", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+            }
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Button(
+                onClick = { WearActionSender.sendAction(context, "REPS_MINUS_1") },
+                modifier = Modifier.size(40.dp),
+                shape = CircleShape,
+                colors = ButtonDefaults.secondaryButtonColors()
+            ) {
+                Text("-1", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+            }
+
+            Text(
+                text = if (state.isTimeBased) "${state.durationSeconds}s" else "${state.reps} reps",
+                fontSize = 14.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = Color(0xFF94A3B8)
+            )
+
+            Button(
+                onClick = { WearActionSender.sendAction(context, "REPS_PLUS_1") },
+                modifier = Modifier.size(40.dp),
+                shape = CircleShape,
+                colors = ButtonDefaults.secondaryButtonColors()
+            ) {
+                Text("+1", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+            }
+        }
+
+        Spacer(modifier = Modifier.height(2.dp))
+
+        Button(
+            onClick = { WearActionSender.sendAction(context, "DONE_SET") },
+            modifier = Modifier
+                .fillMaxWidth(0.82f)
+                .height(40.dp),
+            shape = RoundedCornerShape(20.dp),
+            colors = ButtonDefaults.primaryButtonColors(
+                backgroundColor = Color(0xFF4ADE80),
+                contentColor = Color(0xFF052E16)
+            )
+        ) {
+            Text(
+                text = "Done Set",
+                fontSize = 14.sp,
+                fontWeight = FontWeight.ExtraBold
+            )
+        }
+    }
+}
+
+@Composable
+private fun WearCardioContent(
+    state: WearWorkoutState,
+    onStart: () -> Unit,
+    onTogglePause: () -> Unit,
+    onNext: () -> Unit,
+    onQuitEarly: () -> Unit,
+    onSkip: () -> Unit,
+    onFinish: () -> Unit
+) {
+    val phaseBg = when (state.cardioPhase) {
+        "SPRINT" -> Color(0xFFDC2626)
+        "CLIMB" -> Color(0xFFD97706)
+        "JOG" -> Color(0xFF0284C7)
+        "WALK" -> Color(0xFF16A34A)
+        "WARM UP" -> Color(0xFF4F46E5)
+        "RECOVERY" -> Color(0xFF0D9488)
+        else -> Color(0xFF475569)
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color(0xFF0B0F19))
+            .padding(horizontal = 14.dp, vertical = 18.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.SpaceBetween
+    ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(
+                text = state.cardioMachine,
+                fontSize = 11.sp,
+                color = Color(0xFF94A3B8),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            if (state.cardioPhase.isNotBlank()) {
+                Spacer(modifier = Modifier.height(2.dp))
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(6.dp))
+                        .background(phaseBg)
+                        .padding(horizontal = 8.dp, vertical = 2.dp)
+                ) {
+                    Text(
+                        text = state.cardioPhase,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color.White
+                    )
+                }
+            }
+        }
+
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(
+                text = if (state.cardioIsCompleted) "DONE!" else formatWearSeconds(state.cardioRemainingSec),
+                fontSize = 32.sp,
+                fontWeight = FontWeight.ExtraBold,
+                color = Color.White
+            )
+            if (state.cardioCue.isNotBlank()) {
                 Text(
-                    text = state.roundLabel,
-                    fontSize = 10.sp,
-                    color = Color(0xFF4ADE80),
-                    maxLines = 1
-                )
-                Text(
-                    text = state.exerciseName,
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = Color.White,
+                    text = state.cardioCue,
+                    fontSize = 11.sp,
+                    color = Color(0xFF38BDF8),
                     textAlign = TextAlign.Center,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
-            }
-
-            // Weight -5 / +5 Row
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Button(
-                    onClick = { WearActionSender.sendAction(context, "WEIGHT_MINUS_5") },
-                    modifier = Modifier.size(40.dp),
-                    shape = CircleShape,
-                    colors = ButtonDefaults.secondaryButtonColors()
-                ) {
-                    Text("-5", fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                }
-
+            } else if (state.cardioLabel.isNotBlank()) {
                 Text(
-                    text = if (state.weightLbs <= 0.0) "BW" else "${formatWearWeight(state.weightLbs)} lb",
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = Color.White
+                    text = state.cardioLabel,
+                    fontSize = 11.sp,
+                    color = Color(0xFFCBD5E1),
+                    textAlign = TextAlign.Center,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
-
-                Button(
-                    onClick = { WearActionSender.sendAction(context, "WEIGHT_PLUS_5") },
-                    modifier = Modifier.size(40.dp),
-                    shape = CircleShape,
-                    colors = ButtonDefaults.secondaryButtonColors()
-                ) {
-                    Text("+5", fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                }
             }
+        }
 
-            // Reps -1 / +1 Row
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Button(
-                    onClick = { WearActionSender.sendAction(context, "REPS_MINUS_1") },
-                    modifier = Modifier.size(40.dp),
-                    shape = CircleShape,
-                    colors = ButtonDefaults.secondaryButtonColors()
-                ) {
-                    Text("-1", fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                }
-
-                Text(
-                    text = if (state.isTimeBased) "${state.durationSeconds}s" else "${state.reps} reps",
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = Color(0xFF94A3B8)
-                )
-
-                Button(
-                    onClick = { WearActionSender.sendAction(context, "REPS_PLUS_1") },
-                    modifier = Modifier.size(40.dp),
-                    shape = CircleShape,
-                    colors = ButtonDefaults.secondaryButtonColors()
-                ) {
-                    Text("+1", fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                }
-            }
-
-            Spacer(modifier = Modifier.height(2.dp))
-
-            // Done Set Button
+        if (state.cardioIsCompleted) {
             Button(
-                onClick = { WearActionSender.sendAction(context, "DONE_SET") },
-                modifier = Modifier
-                    .fillMaxWidth(0.82f)
-                    .height(40.dp),
+                onClick = onFinish,
+                modifier = Modifier.fillMaxWidth(0.82f).height(40.dp),
                 shape = RoundedCornerShape(20.dp),
                 colors = ButtonDefaults.primaryButtonColors(
                     backgroundColor = Color(0xFF4ADE80),
                     contentColor = Color(0xFF052E16)
                 )
             ) {
-                Text(
-                    text = "Done Set",
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.ExtraBold
-                )
+                Text("Finish", fontSize = 13.sp, fontWeight = FontWeight.Bold)
+            }
+        } else if (!state.cardioIsActive) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)
+            ) {
+                Button(
+                    onClick = onStart,
+                    modifier = Modifier.weight(1f).height(38.dp),
+                    shape = RoundedCornerShape(19.dp),
+                    colors = ButtonDefaults.primaryButtonColors(
+                        backgroundColor = Color(0xFF4ADE80),
+                        contentColor = Color(0xFF052E16)
+                    )
+                ) {
+                    Text("Start", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                }
+                Button(
+                    onClick = onSkip,
+                    modifier = Modifier.height(38.dp),
+                    shape = RoundedCornerShape(19.dp),
+                    colors = ButtonDefaults.secondaryButtonColors()
+                ) {
+                    Text("Skip", fontSize = 11.sp)
+                }
+            }
+        } else {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally)
+            ) {
+                Button(
+                    onClick = onTogglePause,
+                    modifier = Modifier.weight(1f).height(36.dp),
+                    shape = RoundedCornerShape(18.dp),
+                    colors = ButtonDefaults.primaryButtonColors(
+                        backgroundColor = Color(0xFF4ADE80),
+                        contentColor = Color(0xFF052E16)
+                    )
+                ) {
+                    Text(if (state.cardioIsRunning) "Pause" else "Go", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                }
+                Button(
+                    onClick = onNext,
+                    modifier = Modifier.height(36.dp),
+                    shape = RoundedCornerShape(18.dp),
+                    colors = ButtonDefaults.secondaryButtonColors()
+                ) {
+                    Text("Next", fontSize = 11.sp)
+                }
+                Button(
+                    onClick = onQuitEarly,
+                    modifier = Modifier.height(36.dp),
+                    shape = RoundedCornerShape(18.dp),
+                    colors = ButtonDefaults.secondaryButtonColors()
+                ) {
+                    Text("Quit", fontSize = 11.sp, color = Color(0xFFF87171))
+                }
             }
         }
     }
@@ -182,4 +355,10 @@ private fun WearWorkoutScreen() {
 
 private fun formatWearWeight(lbs: Double): String {
     return if (lbs % 1.0 == 0.0) lbs.toInt().toString() else String.format(Locale.US, "%.1f", lbs)
+}
+
+private fun formatWearSeconds(totalSeconds: Int): String {
+    val mins = totalSeconds.coerceAtLeast(0) / 60
+    val secs = totalSeconds.coerceAtLeast(0) % 60
+    return String.format(Locale.US, "%02d:%02d", mins, secs)
 }
