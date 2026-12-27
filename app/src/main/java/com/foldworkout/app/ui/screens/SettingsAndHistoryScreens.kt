@@ -9,6 +9,8 @@ import androidx.health.connect.client.PermissionController
 import com.foldworkout.app.data.health.HealthConnectManager
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -21,10 +23,12 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Alarm
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Restore
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -39,6 +43,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -70,6 +75,9 @@ fun SettingsScreen(
     val hcAvailable by viewModel.healthConnectAvailable.collectAsState()
     val hcGranted by viewModel.healthConnectGranted.collectAsState()
     val watchBpm by viewModel.watchHeartRateBpm.collectAsState()
+    val alarms by viewModel.alarms.collectAsState()
+    var showAddAlarmDialog by remember { mutableStateOf(false) }
+    var testRoastText by remember { mutableStateOf<String?>(null) }
     val context = LocalContext.current
 
     val hcPermissionLauncher = rememberLauncherForActivityResult(
@@ -255,6 +263,90 @@ fun SettingsScreen(
 
         HorizontalDivider()
 
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text("Workout Alarms (Roast Mode)", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                Text(
+                    "Roasts you aloud if you haven't worked out yet when the alarm fires.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            Button(onClick = { showAddAlarmDialog = true }) {
+                Text("+ Alarm")
+            }
+        }
+
+        OutlinedButton(
+            onClick = { testRoastText = viewModel.getRandomRoastPreview() },
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Icon(Icons.Default.Alarm, contentDescription = null)
+            Spacer(modifier = Modifier.width(6.dp))
+            Text("Test Random Roast")
+        }
+
+        testRoastText?.let { roast ->
+            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)) {
+                Text(
+                    text = roast,
+                    modifier = Modifier.padding(12.dp),
+                    color = MaterialTheme.colorScheme.onErrorContainer,
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
+        }
+
+        alarms.forEach { alarm ->
+            val amPm = if (alarm.hour >= 12) "PM" else "AM"
+            val h12 = when {
+                alarm.hour == 0 -> 12
+                alarm.hour > 12 -> alarm.hour - 12
+                else -> alarm.hour
+            }
+            val timeStr = String.format(java.util.Locale.US, "%d:%02d %s", h12, alarm.minute, amPm)
+            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("$timeStr • ${alarm.label}", fontWeight = FontWeight.Bold)
+                        Text(
+                            text = formatDaysCsv(alarm.daysCsv),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Switch(
+                        checked = alarm.enabled,
+                        onCheckedChange = { viewModel.toggleWorkoutAlarm(alarm, it) }
+                    )
+                    IconButton(onClick = { viewModel.deleteWorkoutAlarm(alarm.id) }) {
+                        Icon(Icons.Default.Delete, contentDescription = "Delete alarm")
+                    }
+                }
+            }
+        }
+
+        if (showAddAlarmDialog) {
+            AddWorkoutAlarmDialog(
+                onDismiss = { showAddAlarmDialog = false },
+                onSave = { h, m, daysCsv, label ->
+                    showAddAlarmDialog = false
+                    viewModel.addWorkoutAlarm(h, m, daysCsv, label)
+                }
+            )
+        }
+
+        HorizontalDivider()
+
         Text("Post-Workout AI (BYOK)", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             FilterChip(
@@ -434,4 +526,102 @@ fun HistoryScreen(
             }
         }
     }
+}
+
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun AddWorkoutAlarmDialog(
+    onDismiss: () -> Unit,
+    onSave: (hour: Int, minute: Int, daysCsv: String, label: String) -> Unit
+) {
+    var hour by remember { mutableIntStateOf(6) }
+    var minute by remember { mutableIntStateOf(0) }
+    var label by remember { mutableStateOf("Morning Workout") }
+    var selectedDays by remember { mutableStateOf(setOf(1, 2, 3, 4, 5)) }
+    val dayNames = listOf(1 to "M", 2 to "T", 3 to "W", 4 to "Th", 5 to "F", 6 to "Sa", 7 to "Su")
+
+    val amPm = if (hour >= 12) "PM" else "AM"
+    val h12 = when {
+        hour == 0 -> 12
+        hour > 12 -> hour - 12
+        else -> hour
+    }
+    val timeText = String.format(java.util.Locale.US, "%d:%02d %s", h12, minute, amPm)
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("New Workout Alarm") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(
+                    text = timeText,
+                    style = MaterialTheme.typography.headlineMedium,
+                    fontWeight = FontWeight.Bold
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = { hour = (hour + 23) % 24 }, modifier = Modifier.weight(1f)) {
+                        Text("-1 Hr")
+                    }
+                    OutlinedButton(onClick = { hour = (hour + 1) % 24 }, modifier = Modifier.weight(1f)) {
+                        Text("+1 Hr")
+                    }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = { minute = (minute + 55) % 60 }, modifier = Modifier.weight(1f)) {
+                        Text("-5 Min")
+                    }
+                    OutlinedButton(onClick = { minute = (minute + 5) % 60 }, modifier = Modifier.weight(1f)) {
+                        Text("+5 Min")
+                    }
+                }
+                OutlinedTextField(
+                    value = label,
+                    onValueChange = { label = it },
+                    label = { Text("Alarm Label") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    dayNames.forEach { (num, name) ->
+                        val active = num in selectedDays
+                        FilterChip(
+                            selected = active,
+                            onClick = {
+                                selectedDays = if (active && selectedDays.size > 1) {
+                                    selectedDays - num
+                                } else {
+                                    selectedDays + num
+                                }
+                            },
+                            label = { Text(name) }
+                        )
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            Button(onClick = {
+                val csv = selectedDays.sorted().joinToString(",")
+                onSave(hour, minute, csv, label)
+            }) {
+                Text("Save Alarm")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("Cancel") }
+        }
+    )
+}
+
+private fun formatDaysCsv(csv: String): String {
+    val map = mapOf(1 to "Mon", 2 to "Tue", 3 to "Wed", 4 to "Thu", 5 to "Fri", 6 to "Sat", 7 to "Sun")
+    val nums = csv.split(",").mapNotNull { it.trim().toIntOrNull() }.sorted()
+    if (nums == listOf(1, 2, 3, 4, 5, 6, 7)) return "Every day"
+    if (nums == listOf(1, 2, 3, 4, 5)) return "Weekdays"
+    if (nums == listOf(6, 7)) return "Weekends"
+    return nums.mapNotNull { map[it] }.joinToString(", ")
 }

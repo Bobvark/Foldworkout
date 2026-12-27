@@ -35,6 +35,7 @@ object CardioGenerator {
         val total = intervals.sumOf { it.durationSeconds }
         val note = when (machine) {
             CardioMachine.TREADMILL -> "Knee-Friendly Rule: Sprints capped at 30s bursts paired with incline power-walking."
+            CardioMachine.MAXICLIMBER_XL -> "Resistance fixed at Level 5/10. Mix Full Steps, Half Steps & Short Steps at faster or slower paces."
             CardioMachine.PUNCHING_BAG -> "Hands up, stay light on your feet. Breathe out on every punch."
             CardioMachine.JUMP_ROPE -> "Soft knees, small jumps on balls of feet."
             else -> "Low-impact structured interval finisher."
@@ -178,37 +179,49 @@ object CardioGenerator {
     private fun buildMaxiClimberIntervals(targetSec: Int): List<CardioInterval> {
         val warmup = 90
         val cooldown = 90
-        val rounds = roundsFor(targetSec, warmup + cooldown, 120)
+        val rounds = roundsFor(targetSec, warmup + cooldown, 135)
         val list = mutableListOf(
-            CardioInterval("Warm-Up Climb", CardioPhase.WARM_UP, warmup, speedCue = "Steady full strokes • 45 SPM")
+            CardioInterval("Warm-Up Climb", CardioPhase.WARM_UP, warmup, speedCue = "Full Steps • Slower (40–45 SPM)", resistanceCue = "5/10")
         )
         repeat(rounds) { round ->
             list.add(
                 CardioInterval(
-                    label = "Power Climb ${round + 1}",
+                    label = "Full Steps ${round + 1}",
                     phase = CardioPhase.CLIMB,
                     durationSeconds = 45,
-                    speedCue = "Full strokes • 60 SPM"
+                    speedCue = if (round % 2 == 0) "Full Steps • Steady (50–55 SPM)" else "Full Steps • Faster (60+ SPM)",
+                    resistanceCue = "5/10"
                 )
             )
             list.add(
                 CardioInterval(
-                    label = "Sprint Climb ${round + 1}",
+                    label = "Half Steps ${round + 1}",
+                    phase = CardioPhase.JOG,
+                    durationSeconds = 35,
+                    speedCue = if (round % 2 == 0) "Half Steps • Faster (65–75 SPM)" else "Half Steps • Slower (55 SPM)",
+                    resistanceCue = "5/10"
+                )
+            )
+            list.add(
+                CardioInterval(
+                    label = "Short Steps Sprint ${round + 1}",
                     phase = CardioPhase.SPRINT,
-                    durationSeconds = 30,
-                    speedCue = "Fast short strokes • 80+ SPM"
+                    durationSeconds = 25,
+                    speedCue = "Short Steps • Fast (85+ SPM)",
+                    resistanceCue = "5/10"
                 )
             )
             list.add(
                 CardioInterval(
-                    label = "Rest / Shakeout ${round + 1}",
+                    label = "Slow Recovery ${round + 1}",
                     phase = CardioPhase.RECOVERY,
-                    durationSeconds = 45,
-                    speedCue = "Slow strokes or step off • 30 SPM"
+                    durationSeconds = 30,
+                    speedCue = "Full Steps • Slower (35 SPM)",
+                    resistanceCue = "5/10"
                 )
             )
         }
-        list.add(CardioInterval("Cool-Down Climb", CardioPhase.COOL_DOWN, cooldown, speedCue = "Easy full strokes • 35 SPM"))
+        list.add(CardioInterval("Cool-Down Climb", CardioPhase.COOL_DOWN, cooldown, speedCue = "Full Steps • Slower (35 SPM)", resistanceCue = "5/10"))
         return list
     }
 

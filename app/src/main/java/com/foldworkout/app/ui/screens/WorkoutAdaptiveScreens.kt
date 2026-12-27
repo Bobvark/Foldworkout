@@ -106,6 +106,7 @@ fun WorkoutAdaptiveRoot(
     var showCantPairDialog by remember { mutableStateOf(false) }
     var showSkipDialog by remember { mutableStateOf(false) }
     var showBlacklistDialog by remember { mutableStateOf(false) }
+    var showDoneForTodayDialog by remember { mutableStateOf(false) }
     var pickerTarget by remember { mutableStateOf<Pair<Char, Int>?>(null) }
 
     val baselines by viewModel.baselines.collectAsState()
@@ -159,6 +160,24 @@ fun WorkoutAdaptiveRoot(
             onConfirmBlacklist = {
                 showBlacklistDialog = false
                 viewModel.blacklistExercise(currentExercise.exerciseName)
+            }
+        )
+    }
+    if (showDoneForTodayDialog) {
+        AlertDialog(
+            onDismissRequest = { showDoneForTodayDialog = false },
+            title = { Text("Done for Today?") },
+            text = {
+                Text("Save only the sets you've completed so far, skip cardio, and prepare tomorrow's workout?")
+            },
+            confirmButton = {
+                Button(onClick = {
+                    showDoneForTodayDialog = false
+                    viewModel.finishWorkout(cardioCompleted = false)
+                }) { Text("Finish & Save") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDoneForTodayDialog = false }) { Text("Keep Going") }
             }
         )
     }
@@ -231,6 +250,7 @@ fun WorkoutAdaptiveRoot(
                     onCantPairClick = { showCantPairDialog = true },
                     onSkipClick = { showSkipDialog = true },
                     onBlacklistClick = { showBlacklistDialog = true },
+                    onDoneForToday = { showDoneForTodayDialog = true },
                     onLongPressExercise = { circuit, idx -> pickerTarget = circuit to idx }
                 )
             }
@@ -243,6 +263,7 @@ fun WorkoutAdaptiveRoot(
                     onCantPairClick = { showCantPairDialog = true },
                     onSkipClick = { showSkipDialog = true },
                     onBlacklistClick = { showBlacklistDialog = true },
+                    onDoneForToday = { showDoneForTodayDialog = true },
                     onLongPressExercise = { pickerTarget = session.activeCircuit to session.currentExerciseIndex }
                 )
             }
@@ -259,6 +280,7 @@ private fun CompactStrengthCoverScreen(
     onCantPairClick: () -> Unit,
     onSkipClick: () -> Unit,
     onBlacklistClick: () -> Unit,
+    onDoneForToday: () -> Unit,
     onLongPressExercise: () -> Unit
 ) {
     val exercise = session.currentExercise ?: return
@@ -353,16 +375,29 @@ private fun CompactStrengthCoverScreen(
 
         Spacer(modifier = Modifier.height(8.dp))
 
-        Button(
-            onClick = { viewModel.completeCurrentSet() },
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(54.dp),
-            shape = RoundedCornerShape(14.dp)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Icon(Icons.Default.CheckCircle, contentDescription = null)
-            Spacer(modifier = Modifier.width(8.dp))
-            Text("Done Set", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            OutlinedButton(
+                onClick = onDoneForToday,
+                modifier = Modifier.height(54.dp),
+                shape = RoundedCornerShape(14.dp),
+                contentPadding = PaddingValues(horizontal = 12.dp)
+            ) {
+                Text("Done\nToday", fontSize = 11.sp, lineHeight = 13.sp)
+            }
+            Button(
+                onClick = { viewModel.completeCurrentSet() },
+                modifier = Modifier
+                    .weight(1f)
+                    .height(54.dp),
+                shape = RoundedCornerShape(14.dp)
+            ) {
+                Icon(Icons.Default.CheckCircle, contentDescription = null)
+                Spacer(modifier = Modifier.width(8.dp))
+                Text("Done Set", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            }
         }
     }
 }
@@ -376,6 +411,7 @@ private fun ExpandedStrengthTwoPane(
     onCantPairClick: () -> Unit,
     onSkipClick: () -> Unit,
     onBlacklistClick: () -> Unit,
+    onDoneForToday: () -> Unit,
     onLongPressExercise: (Char, Int) -> Unit
 ) {
     val exercise = session.currentExercise ?: return
@@ -559,16 +595,28 @@ private fun ExpandedStrengthTwoPane(
 
             Spacer(modifier = Modifier.height(8.dp))
 
-            Button(
-                onClick = { viewModel.completeCurrentSet() },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(54.dp),
-                shape = RoundedCornerShape(14.dp)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Icon(Icons.Default.CheckCircle, contentDescription = null)
-                Spacer(modifier = Modifier.width(8.dp))
-                Text("Done Set", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                OutlinedButton(
+                    onClick = onDoneForToday,
+                    modifier = Modifier.height(54.dp),
+                    shape = RoundedCornerShape(14.dp)
+                ) {
+                    Text("Done for Today")
+                }
+                Button(
+                    onClick = { viewModel.completeCurrentSet() },
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(54.dp),
+                    shape = RoundedCornerShape(14.dp)
+                ) {
+                    Icon(Icons.Default.CheckCircle, contentDescription = null)
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text("Done Set", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                }
             }
         }
     }
@@ -1411,6 +1459,31 @@ private fun WorkoutFinishedScreen(
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+                if (session.nextWorkoutSetupItems.isNotEmpty()) {
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = MaterialTheme.colorScheme.surfaceVariant,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Text(
+                                text = "Weights to Set Up Next Session",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                            session.nextWorkoutSetupItems.forEach { item ->
+                                Text(
+                                    text = "• $item",
+                                    style = MaterialTheme.typography.bodyMedium
+                                )
+                            }
+                        }
+                    }
+                }
                 Button(onClick = onStartNext) {
                     Text("Load Next Session")
                 }

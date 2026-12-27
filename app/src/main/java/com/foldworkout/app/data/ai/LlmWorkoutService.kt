@@ -137,7 +137,7 @@ class LlmWorkoutService {
             2. NEVER put two exercises from conflictPairsNeverPairInSameCircuit in the same circuit.
             3. MUSCLE ROTATION RULE: Prioritize muscle groups NOT in avoidOrDeprioritizeMusclesWorkedLastSession so tomorrow hits fresh muscles.
             4. Use progressive overload or appropriate working weights (in lbs) and reps based on availableExercises and recentLogs2Weeks.
-            5. Pick 1 cardio machine from cardioMachines and build a structured interval plan (WARM_UP -> intervals -> COOL_DOWN) totaling roughly cardioTargetDurationSeconds seconds so the user progresses gradually. For MaxiClimber XL, leave resistanceCue empty and specify stroke type & speed (SPM) in speedCue.
+            5. Pick 1 cardio machine from cardioMachines and build a structured interval plan (WARM_UP -> intervals -> COOL_DOWN) totaling roughly cardioTargetDurationSeconds seconds so the user progresses gradually. For MaxiClimber XL, keep resistanceCue fixed at "5/10" and use Full Steps, Half Steps, and Short Steps at faster or slower paces in speedCue.
             6. KNEE-FRIENDLY RULE: If machineName is "Treadmill (with incline)", cap SPRINT/JOG intervals to <= 45 seconds paired with WALK/RECOVERY incline intervals.
             7. Output exact JSON schema:
             {
