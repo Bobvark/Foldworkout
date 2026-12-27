@@ -30,6 +30,7 @@ import com.foldworkout.app.domain.model.ExerciseMediaEntry
 import com.foldworkout.app.service.CardioTimerService
 import com.foldworkout.app.service.CardioTimerState
 import com.foldworkout.app.service.CardioTimerStateHolder
+import com.foldworkout.app.service.MediaControlHelper
 import com.foldworkout.app.service.PhoneWearSyncManager
 import com.foldworkout.app.service.WearActionBus
 import com.foldworkout.app.service.WorkoutAlarmReceiver
@@ -800,7 +801,8 @@ class WorkoutViewModel(application: Application) : AndroidViewModel(application)
         aiProvider: String? = null,
         monthlyBackupReminder: Boolean? = null,
         ttsEnabled: Boolean? = null,
-        beepCuesEnabled: Boolean? = null
+        beepCuesEnabled: Boolean? = null,
+        preferredMusicPackage: String? = null
     ) {
         viewModelScope.launch {
             val cur = db.appSettingsDao().get() ?: AppSettingsEntity()
@@ -808,13 +810,23 @@ class WorkoutViewModel(application: Application) : AndroidViewModel(application)
                 aiProvider = aiProvider ?: cur.aiProvider,
                 monthlyBackupReminder = monthlyBackupReminder ?: cur.monthlyBackupReminder,
                 ttsEnabled = ttsEnabled ?: cur.ttsEnabled,
-                beepCuesEnabled = beepCuesEnabled ?: cur.beepCuesEnabled
+                beepCuesEnabled = beepCuesEnabled ?: cur.beepCuesEnabled,
+                preferredMusicPackage = preferredMusicPackage ?: cur.preferredMusicPackage
             )
             db.appSettingsDao().upsert(updated)
             if (monthlyBackupReminder != null) {
                 BackupReminderWorker.setEnabled(getApplication(), monthlyBackupReminder)
             }
         }
+    }
+
+    fun playOrPauseMusic() {
+        val pkg = settings.value?.preferredMusicPackage.orEmpty()
+        MediaControlHelper.playOrPause(getApplication(), pkg)
+    }
+
+    fun nextMusicTrack() {
+        MediaControlHelper.nextTrack(getApplication())
     }
 
     fun saveGeminiKey(key: String) {

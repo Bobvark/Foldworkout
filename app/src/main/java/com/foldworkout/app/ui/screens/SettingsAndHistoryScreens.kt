@@ -7,6 +7,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.health.connect.client.HealthConnectClient
 import androidx.health.connect.client.PermissionController
 import com.foldworkout.app.data.health.HealthConnectManager
+import com.foldworkout.app.service.MediaControlHelper
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -61,6 +62,7 @@ import com.foldworkout.app.data.local.entity.AppSettingsEntity
 import com.foldworkout.app.ui.viewmodel.WorkoutViewModel
 import java.time.LocalDate
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SettingsScreen(
     viewModel: WorkoutViewModel,
@@ -259,6 +261,24 @@ fun SettingsScreen(
                 checked = currentSettings.beepCuesEnabled,
                 onCheckedChange = { viewModel.updateSettings(beepCuesEnabled = it) }
             )
+        }
+
+        val installedMusicApps = remember(context) { MediaControlHelper.getInstalledMusicApps(context) }
+        if (installedMusicApps.isNotEmpty()) {
+            Spacer(modifier = Modifier.height(4.dp))
+            Text("Preferred Music App", style = MaterialTheme.typography.labelLarge)
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                installedMusicApps.forEach { app ->
+                    FilterChip(
+                        selected = currentSettings.preferredMusicPackage == app.packageName,
+                        onClick = { viewModel.updateSettings(preferredMusicPackage = app.packageName) },
+                        label = { Text(app.label) }
+                    )
+                }
+            }
         }
 
         HorizontalDivider()
