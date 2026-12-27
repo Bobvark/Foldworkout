@@ -23,6 +23,18 @@ object WearActionBus {
 object PhoneWearSyncManager {
     const val PATH_CURRENT_STATE = "/workout/current_state"
     const val PATH_ACTION = "/workout/action"
+    const val PATH_OPEN_WATCH = "/workout/open_watch"
+
+    fun openWatchApp(context: Context) {
+        val appCtx = context.applicationContext
+        val nodeClient = Wearable.getNodeClient(appCtx)
+        val msgClient = Wearable.getMessageClient(appCtx)
+        nodeClient.connectedNodes.addOnSuccessListener { nodes ->
+            nodes.forEach { node ->
+                msgClient.sendMessage(node.id, PATH_OPEN_WATCH, ByteArray(0))
+            }
+        }
+    }
 
     fun pushState(
         context: Context,

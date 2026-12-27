@@ -1,9 +1,9 @@
 -- Merging decision tree log ---
 manifest
-ADDED from D:\projects\Workout\wear\src\main\AndroidManifest.xml:2:1-45:12
-INJECTED from D:\projects\Workout\wear\src\main\AndroidManifest.xml:2:1-45:12
-INJECTED from D:\projects\Workout\wear\src\main\AndroidManifest.xml:2:1-45:12
-INJECTED from D:\projects\Workout\wear\src\main\AndroidManifest.xml:2:1-45:12
+ADDED from D:\projects\Workout\wear\src\main\AndroidManifest.xml:2:1-46:12
+INJECTED from D:\projects\Workout\wear\src\main\AndroidManifest.xml:2:1-46:12
+INJECTED from D:\projects\Workout\wear\src\main\AndroidManifest.xml:2:1-46:12
+INJECTED from D:\projects\Workout\wear\src\main\AndroidManifest.xml:2:1-46:12
 MERGED from [com.google.android.gms:play-services-wearable:19.0.0] C:\Users\MrComputer2026\.gradle\caches\8.13\transforms\678b9721d221f207d9817bf53a3f7b9e\transformed\play-services-wearable-19.0.0\AndroidManifest.xml:17:1-24:12
 MERGED from [com.google.android.gms:play-services-base:18.5.0] C:\Users\MrComputer2026\.gradle\caches\8.13\transforms\de3a7d575a10d3a0eede0e258e9811d5\transformed\play-services-base-18.5.0\AndroidManifest.xml:2:1-7:12
 MERGED from [com.google.android.gms:play-services-tasks:18.2.0] C:\Users\MrComputer2026\.gradle\caches\8.13\transforms\a402a1ff56edb4b2d7c6c09bc0590797\transformed\play-services-tasks-18.2.0\AndroidManifest.xml:2:1-5:12
@@ -77,8 +77,8 @@ ADDED from D:\projects\Workout\wear\src\main\AndroidManifest.xml:5:5-68
 	android:name
 		ADDED from D:\projects\Workout\wear\src\main\AndroidManifest.xml:5:22-65
 application
-ADDED from D:\projects\Workout\wear\src\main\AndroidManifest.xml:7:5-43:19
-INJECTED from D:\projects\Workout\wear\src\main\AndroidManifest.xml:7:5-43:19
+ADDED from D:\projects\Workout\wear\src\main\AndroidManifest.xml:7:5-44:19
+INJECTED from D:\projects\Workout\wear\src\main\AndroidManifest.xml:7:5-44:19
 MERGED from [com.google.android.gms:play-services-wearable:19.0.0] C:\Users\MrComputer2026\.gradle\caches\8.13\transforms\678b9721d221f207d9817bf53a3f7b9e\transformed\play-services-wearable-19.0.0\AndroidManifest.xml:22:5-20
 MERGED from [com.google.android.gms:play-services-wearable:19.0.0] C:\Users\MrComputer2026\.gradle\caches\8.13\transforms\678b9721d221f207d9817bf53a3f7b9e\transformed\play-services-wearable-19.0.0\AndroidManifest.xml:22:5-20
 MERGED from [com.google.android.gms:play-services-base:18.5.0] C:\Users\MrComputer2026\.gradle\caches\8.13\transforms\de3a7d575a10d3a0eede0e258e9811d5\transformed\play-services-base-18.5.0\AndroidManifest.xml:4:5-6:19
@@ -146,25 +146,29 @@ ADDED from D:\projects\Workout\wear\src\main\AndroidManifest.xml:28:17-77
 	android:name
 		ADDED from D:\projects\Workout\wear\src\main\AndroidManifest.xml:28:27-74
 service#com.foldworkout.wear.WearDataListenerService
-ADDED from D:\projects\Workout\wear\src\main\AndroidManifest.xml:32:9-42:19
+ADDED from D:\projects\Workout\wear\src\main\AndroidManifest.xml:32:9-43:19
 	android:exported
 		ADDED from D:\projects\Workout\wear\src\main\AndroidManifest.xml:34:13-36
 	android:name
 		ADDED from D:\projects\Workout\wear\src\main\AndroidManifest.xml:33:13-72
-intent-filter#action:name:com.google.android.gms.wearable.DATA_CHANGED+data:host:*+data:pathPrefix:/workout+data:scheme:wear
-ADDED from D:\projects\Workout\wear\src\main\AndroidManifest.xml:35:13-41:29
+intent-filter#action:name:com.google.android.gms.wearable.DATA_CHANGED+action:name:com.google.android.gms.wearable.MESSAGE_RECEIVED+data:host:*+data:pathPrefix:/workout+data:scheme:wear
+ADDED from D:\projects\Workout\wear\src\main\AndroidManifest.xml:35:13-42:29
 action#com.google.android.gms.wearable.DATA_CHANGED
 ADDED from D:\projects\Workout\wear\src\main\AndroidManifest.xml:36:17-87
 	android:name
 		ADDED from D:\projects\Workout\wear\src\main\AndroidManifest.xml:36:25-84
+action#com.google.android.gms.wearable.MESSAGE_RECEIVED
+ADDED from D:\projects\Workout\wear\src\main\AndroidManifest.xml:37:17-91
+	android:name
+		ADDED from D:\projects\Workout\wear\src\main\AndroidManifest.xml:37:25-88
 data
-ADDED from D:\projects\Workout\wear\src\main\AndroidManifest.xml:37:17-40:45
+ADDED from D:\projects\Workout\wear\src\main\AndroidManifest.xml:38:17-41:45
 	android:host
-		ADDED from D:\projects\Workout\wear\src\main\AndroidManifest.xml:38:21-37
+		ADDED from D:\projects\Workout\wear\src\main\AndroidManifest.xml:39:21-37
 	android:scheme
-		ADDED from D:\projects\Workout\wear\src\main\AndroidManifest.xml:40:21-42
+		ADDED from D:\projects\Workout\wear\src\main\AndroidManifest.xml:41:21-42
 	android:pathPrefix
-		ADDED from D:\projects\Workout\wear\src\main\AndroidManifest.xml:39:21-50
+		ADDED from D:\projects\Workout\wear\src\main\AndroidManifest.xml:40:21-50
 uses-sdk
 INJECTED from D:\projects\Workout\wear\src\main\AndroidManifest.xml reason: use-sdk injection requested
 INJECTED from D:\projects\Workout\wear\src\main\AndroidManifest.xml

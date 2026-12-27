@@ -28,7 +28,7 @@
 19-->[androidx.core:core:1.15.0] C:\Users\MrComputer2026\.gradle\caches\8.13\transforms\a42251f6b78e6e37e294efafb9352c8f\transformed\core-1.15.0\AndroidManifest.xml:26:22-94
 20
 21    <application
-21-->D:\projects\Workout\wear\src\main\AndroidManifest.xml:7:5-43:19
+21-->D:\projects\Workout\wear\src\main\AndroidManifest.xml:7:5-44:19
 22        android:allowBackup="true"
 22-->D:\projects\Workout\wear\src\main\AndroidManifest.xml:8:9-35
 23        android:appComponentFactory="androidx.core.app.CoreComponentFactory"
@@ -78,116 +78,119 @@
 47        </activity>
 48
 49        <service
-49-->D:\projects\Workout\wear\src\main\AndroidManifest.xml:32:9-42:19
+49-->D:\projects\Workout\wear\src\main\AndroidManifest.xml:32:9-43:19
 50            android:name="com.foldworkout.wear.WearDataListenerService"
 50-->D:\projects\Workout\wear\src\main\AndroidManifest.xml:33:13-72
 51            android:exported="true" >
 51-->D:\projects\Workout\wear\src\main\AndroidManifest.xml:34:13-36
 52            <intent-filter>
-52-->D:\projects\Workout\wear\src\main\AndroidManifest.xml:35:13-41:29
+52-->D:\projects\Workout\wear\src\main\AndroidManifest.xml:35:13-42:29
 53                <action android:name="com.google.android.gms.wearable.DATA_CHANGED" />
 53-->D:\projects\Workout\wear\src\main\AndroidManifest.xml:36:17-87
 53-->D:\projects\Workout\wear\src\main\AndroidManifest.xml:36:25-84
-54
-55                <data
-55-->D:\projects\Workout\wear\src\main\AndroidManifest.xml:37:17-40:45
-56                    android:host="*"
-56-->D:\projects\Workout\wear\src\main\AndroidManifest.xml:38:21-37
-57                    android:pathPrefix="/workout"
-57-->D:\projects\Workout\wear\src\main\AndroidManifest.xml:39:21-50
-58                    android:scheme="wear" />
-58-->D:\projects\Workout\wear\src\main\AndroidManifest.xml:40:21-42
-59            </intent-filter>
-60        </service>
-61
-62        <activity
-62-->[com.google.android.gms:play-services-base:18.5.0] C:\Users\MrComputer2026\.gradle\caches\8.13\transforms\de3a7d575a10d3a0eede0e258e9811d5\transformed\play-services-base-18.5.0\AndroidManifest.xml:5:9-173
-63            android:name="com.google.android.gms.common.api.GoogleApiActivity"
-63-->[com.google.android.gms:play-services-base:18.5.0] C:\Users\MrComputer2026\.gradle\caches\8.13\transforms\de3a7d575a10d3a0eede0e258e9811d5\transformed\play-services-base-18.5.0\AndroidManifest.xml:5:19-85
-64            android:exported="false"
-64-->[com.google.android.gms:play-services-base:18.5.0] C:\Users\MrComputer2026\.gradle\caches\8.13\transforms\de3a7d575a10d3a0eede0e258e9811d5\transformed\play-services-base-18.5.0\AndroidManifest.xml:5:146-170
-65            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
-65-->[com.google.android.gms:play-services-base:18.5.0] C:\Users\MrComputer2026\.gradle\caches\8.13\transforms\de3a7d575a10d3a0eede0e258e9811d5\transformed\play-services-base-18.5.0\AndroidManifest.xml:5:86-145
-66
-67        <meta-data
-67-->[com.google.android.gms:play-services-basement:18.4.0] C:\Users\MrComputer2026\.gradle\caches\8.13\transforms\242bfde2bef89f434510c90d45bb801a\transformed\play-services-basement-18.4.0\AndroidManifest.xml:6:9-122
-68            android:name="com.google.android.gms.version"
-68-->[com.google.android.gms:play-services-basement:18.4.0] C:\Users\MrComputer2026\.gradle\caches\8.13\transforms\242bfde2bef89f434510c90d45bb801a\transformed\play-services-basement-18.4.0\AndroidManifest.xml:6:20-65
-69            android:value="@integer/google_play_services_version" />
-69-->[com.google.android.gms:play-services-basement:18.4.0] C:\Users\MrComputer2026\.gradle\caches\8.13\transforms\242bfde2bef89f434510c90d45bb801a\transformed\play-services-basement-18.4.0\AndroidManifest.xml:6:66-119
-70
-71        <uses-library
-71-->[androidx.wear.compose:compose-foundation:1.4.1] C:\Users\MrComputer2026\.gradle\caches\8.13\transforms\eec68a687a9f614596a825027816d908\transformed\compose-foundation-1.4.1\AndroidManifest.xml:23:9-25:40
-72            android:name="wear-sdk"
-72-->[androidx.wear.compose:compose-foundation:1.4.1] C:\Users\MrComputer2026\.gradle\caches\8.13\transforms\eec68a687a9f614596a825027816d908\transformed\compose-foundation-1.4.1\AndroidManifest.xml:24:13-36
-73            android:required="false" />
-73-->[androidx.wear.compose:compose-foundation:1.4.1] C:\Users\MrComputer2026\.gradle\caches\8.13\transforms\eec68a687a9f614596a825027816d908\transformed\compose-foundation-1.4.1\AndroidManifest.xml:25:13-37
-74
-75        <provider
-75-->[androidx.emoji2:emoji2:1.3.0] C:\Users\MrComputer2026\.gradle\caches\8.13\transforms\06e503805220ee517f41c4a540698f8c\transformed\emoji2-1.3.0\AndroidManifest.xml:24:9-32:20
-76            android:name="androidx.startup.InitializationProvider"
-76-->[androidx.emoji2:emoji2:1.3.0] C:\Users\MrComputer2026\.gradle\caches\8.13\transforms\06e503805220ee517f41c4a540698f8c\transformed\emoji2-1.3.0\AndroidManifest.xml:25:13-67
-77            android:authorities="com.foldworkout.app.androidx-startup"
-77-->[androidx.emoji2:emoji2:1.3.0] C:\Users\MrComputer2026\.gradle\caches\8.13\transforms\06e503805220ee517f41c4a540698f8c\transformed\emoji2-1.3.0\AndroidManifest.xml:26:13-68
-78            android:exported="false" >
-78-->[androidx.emoji2:emoji2:1.3.0] C:\Users\MrComputer2026\.gradle\caches\8.13\transforms\06e503805220ee517f41c4a540698f8c\transformed\emoji2-1.3.0\AndroidManifest.xml:27:13-37
-79            <meta-data
-79-->[androidx.emoji2:emoji2:1.3.0] C:\Users\MrComputer2026\.gradle\caches\8.13\transforms\06e503805220ee517f41c4a540698f8c\transformed\emoji2-1.3.0\AndroidManifest.xml:29:13-31:52
-80                android:name="androidx.emoji2.text.EmojiCompatInitializer"
-80-->[androidx.emoji2:emoji2:1.3.0] C:\Users\MrComputer2026\.gradle\caches\8.13\transforms\06e503805220ee517f41c4a540698f8c\transformed\emoji2-1.3.0\AndroidManifest.xml:30:17-75
-81                android:value="androidx.startup" />
-81-->[androidx.emoji2:emoji2:1.3.0] C:\Users\MrComputer2026\.gradle\caches\8.13\transforms\06e503805220ee517f41c4a540698f8c\transformed\emoji2-1.3.0\AndroidManifest.xml:31:17-49
-82            <meta-data
-82-->[androidx.lifecycle:lifecycle-process:2.8.3] C:\Users\MrComputer2026\.gradle\caches\8.13\transforms\4f95316302a1c70610993d77b34b5833\transformed\lifecycle-process-2.8.3\AndroidManifest.xml:29:13-31:52
-83                android:name="androidx.lifecycle.ProcessLifecycleInitializer"
-83-->[androidx.lifecycle:lifecycle-process:2.8.3] C:\Users\MrComputer2026\.gradle\caches\8.13\transforms\4f95316302a1c70610993d77b34b5833\transformed\lifecycle-process-2.8.3\AndroidManifest.xml:30:17-78
-84                android:value="androidx.startup" />
-84-->[androidx.lifecycle:lifecycle-process:2.8.3] C:\Users\MrComputer2026\.gradle\caches\8.13\transforms\4f95316302a1c70610993d77b34b5833\transformed\lifecycle-process-2.8.3\AndroidManifest.xml:31:17-49
-85            <meta-data
-85-->[androidx.profileinstaller:profileinstaller:1.4.0] C:\Users\MrComputer2026\.gradle\caches\8.13\transforms\f5df4c197d18480e816b6cc0910c0c08\transformed\profileinstaller-1.4.0\AndroidManifest.xml:29:13-31:52
-86                android:name="androidx.profileinstaller.ProfileInstallerInitializer"
-86-->[androidx.profileinstaller:profileinstaller:1.4.0] C:\Users\MrComputer2026\.gradle\caches\8.13\transforms\f5df4c197d18480e816b6cc0910c0c08\transformed\profileinstaller-1.4.0\AndroidManifest.xml:30:17-85
-87                android:value="androidx.startup" />
-87-->[androidx.profileinstaller:profileinstaller:1.4.0] C:\Users\MrComputer2026\.gradle\caches\8.13\transforms\f5df4c197d18480e816b6cc0910c0c08\transformed\profileinstaller-1.4.0\AndroidManifest.xml:31:17-49
-88        </provider>
-89
-90        <receiver
-90-->[androidx.profileinstaller:profileinstaller:1.4.0] C:\Users\MrComputer2026\.gradle\caches\8.13\transforms\f5df4c197d18480e816b6cc0910c0c08\transformed\profileinstaller-1.4.0\AndroidManifest.xml:34:9-52:20
-91            android:name="androidx.profileinstaller.ProfileInstallReceiver"
-91-->[androidx.profileinstaller:profileinstaller:1.4.0] C:\Users\MrComputer2026\.gradle\caches\8.13\transforms\f5df4c197d18480e816b6cc0910c0c08\transformed\profileinstaller-1.4.0\AndroidManifest.xml:35:13-76
-92            android:directBootAware="false"
-92-->[androidx.profileinstaller:profileinstaller:1.4.0] C:\Users\MrComputer2026\.gradle\caches\8.13\transforms\f5df4c197d18480e816b6cc0910c0c08\transformed\profileinstaller-1.4.0\AndroidManifest.xml:36:13-44
-93            android:enabled="true"
-93-->[androidx.profileinstaller:profileinstaller:1.4.0] C:\Users\MrComputer2026\.gradle\caches\8.13\transforms\f5df4c197d18480e816b6cc0910c0c08\transformed\profileinstaller-1.4.0\AndroidManifest.xml:37:13-35
-94            android:exported="true"
-94-->[androidx.profileinstaller:profileinstaller:1.4.0] C:\Users\MrComputer2026\.gradle\caches\8.13\transforms\f5df4c197d18480e816b6cc0910c0c08\transformed\profileinstaller-1.4.0\AndroidManifest.xml:38:13-36
-95            android:permission="android.permission.DUMP" >
-95-->[androidx.profileinstaller:profileinstaller:1.4.0] C:\Users\MrComputer2026\.gradle\caches\8.13\transforms\f5df4c197d18480e816b6cc0910c0c08\transformed\profileinstaller-1.4.0\AndroidManifest.xml:39:13-57
-96            <intent-filter>
-96-->[androidx.profileinstaller:profileinstaller:1.4.0] C:\Users\MrComputer2026\.gradle\caches\8.13\transforms\f5df4c197d18480e816b6cc0910c0c08\transformed\profileinstaller-1.4.0\AndroidManifest.xml:40:13-42:29
-97                <action android:name="androidx.profileinstaller.action.INSTALL_PROFILE" />
-97-->[androidx.profileinstaller:profileinstaller:1.4.0] C:\Users\MrComputer2026\.gradle\caches\8.13\transforms\f5df4c197d18480e816b6cc0910c0c08\transformed\profileinstaller-1.4.0\AndroidManifest.xml:41:17-91
-97-->[androidx.profileinstaller:profileinstaller:1.4.0] C:\Users\MrComputer2026\.gradle\caches\8.13\transforms\f5df4c197d18480e816b6cc0910c0c08\transformed\profileinstaller-1.4.0\AndroidManifest.xml:41:25-88
-98            </intent-filter>
-99            <intent-filter>
-99-->[androidx.profileinstaller:profileinstaller:1.4.0] C:\Users\MrComputer2026\.gradle\caches\8.13\transforms\f5df4c197d18480e816b6cc0910c0c08\transformed\profileinstaller-1.4.0\AndroidManifest.xml:43:13-45:29
-100                <action android:name="androidx.profileinstaller.action.SKIP_FILE" />
-100-->[androidx.profileinstaller:profileinstaller:1.4.0] C:\Users\MrComputer2026\.gradle\caches\8.13\transforms\f5df4c197d18480e816b6cc0910c0c08\transformed\profileinstaller-1.4.0\AndroidManifest.xml:44:17-85
-100-->[androidx.profileinstaller:profileinstaller:1.4.0] C:\Users\MrComputer2026\.gradle\caches\8.13\transforms\f5df4c197d18480e816b6cc0910c0c08\transformed\profileinstaller-1.4.0\AndroidManifest.xml:44:25-82
-101            </intent-filter>
-102            <intent-filter>
-102-->[androidx.profileinstaller:profileinstaller:1.4.0] C:\Users\MrComputer2026\.gradle\caches\8.13\transforms\f5df4c197d18480e816b6cc0910c0c08\transformed\profileinstaller-1.4.0\AndroidManifest.xml:46:13-48:29
-103                <action android:name="androidx.profileinstaller.action.SAVE_PROFILE" />
-103-->[androidx.profileinstaller:profileinstaller:1.4.0] C:\Users\MrComputer2026\.gradle\caches\8.13\transforms\f5df4c197d18480e816b6cc0910c0c08\transformed\profileinstaller-1.4.0\AndroidManifest.xml:47:17-88
-103-->[androidx.profileinstaller:profileinstaller:1.4.0] C:\Users\MrComputer2026\.gradle\caches\8.13\transforms\f5df4c197d18480e816b6cc0910c0c08\transformed\profileinstaller-1.4.0\AndroidManifest.xml:47:25-85
-104            </intent-filter>
-105            <intent-filter>
-105-->[androidx.profileinstaller:profileinstaller:1.4.0] C:\Users\MrComputer2026\.gradle\caches\8.13\transforms\f5df4c197d18480e816b6cc0910c0c08\transformed\profileinstaller-1.4.0\AndroidManifest.xml:49:13-51:29
-106                <action android:name="androidx.profileinstaller.action.BENCHMARK_OPERATION" />
-106-->[androidx.profileinstaller:profileinstaller:1.4.0] C:\Users\MrComputer2026\.gradle\caches\8.13\transforms\f5df4c197d18480e816b6cc0910c0c08\transformed\profileinstaller-1.4.0\AndroidManifest.xml:50:17-95
-106-->[androidx.profileinstaller:profileinstaller:1.4.0] C:\Users\MrComputer2026\.gradle\caches\8.13\transforms\f5df4c197d18480e816b6cc0910c0c08\transformed\profileinstaller-1.4.0\AndroidManifest.xml:50:25-92
-107            </intent-filter>
-108        </receiver>
-109    </application>
-110
-111</manifest>
+54                <action android:name="com.google.android.gms.wearable.MESSAGE_RECEIVED" />
+54-->D:\projects\Workout\wear\src\main\AndroidManifest.xml:37:17-91
+54-->D:\projects\Workout\wear\src\main\AndroidManifest.xml:37:25-88
+55
+56                <data
+56-->D:\projects\Workout\wear\src\main\AndroidManifest.xml:38:17-41:45
+57                    android:host="*"
+57-->D:\projects\Workout\wear\src\main\AndroidManifest.xml:39:21-37
+58                    android:pathPrefix="/workout"
+58-->D:\projects\Workout\wear\src\main\AndroidManifest.xml:40:21-50
+59                    android:scheme="wear" />
+59-->D:\projects\Workout\wear\src\main\AndroidManifest.xml:41:21-42
+60            </intent-filter>
+61        </service>
+62
+63        <activity
+63-->[com.google.android.gms:play-services-base:18.5.0] C:\Users\MrComputer2026\.gradle\caches\8.13\transforms\de3a7d575a10d3a0eede0e258e9811d5\transformed\play-services-base-18.5.0\AndroidManifest.xml:5:9-173
+64            android:name="com.google.android.gms.common.api.GoogleApiActivity"
+64-->[com.google.android.gms:play-services-base:18.5.0] C:\Users\MrComputer2026\.gradle\caches\8.13\transforms\de3a7d575a10d3a0eede0e258e9811d5\transformed\play-services-base-18.5.0\AndroidManifest.xml:5:19-85
+65            android:exported="false"
+65-->[com.google.android.gms:play-services-base:18.5.0] C:\Users\MrComputer2026\.gradle\caches\8.13\transforms\de3a7d575a10d3a0eede0e258e9811d5\transformed\play-services-base-18.5.0\AndroidManifest.xml:5:146-170
+66            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+66-->[com.google.android.gms:play-services-base:18.5.0] C:\Users\MrComputer2026\.gradle\caches\8.13\transforms\de3a7d575a10d3a0eede0e258e9811d5\transformed\play-services-base-18.5.0\AndroidManifest.xml:5:86-145
+67
+68        <meta-data
+68-->[com.google.android.gms:play-services-basement:18.4.0] C:\Users\MrComputer2026\.gradle\caches\8.13\transforms\242bfde2bef89f434510c90d45bb801a\transformed\play-services-basement-18.4.0\AndroidManifest.xml:6:9-122
+69            android:name="com.google.android.gms.version"
+69-->[com.google.android.gms:play-services-basement:18.4.0] C:\Users\MrComputer2026\.gradle\caches\8.13\transforms\242bfde2bef89f434510c90d45bb801a\transformed\play-services-basement-18.4.0\AndroidManifest.xml:6:20-65
+70            android:value="@integer/google_play_services_version" />
+70-->[com.google.android.gms:play-services-basement:18.4.0] C:\Users\MrComputer2026\.gradle\caches\8.13\transforms\242bfde2bef89f434510c90d45bb801a\transformed\play-services-basement-18.4.0\AndroidManifest.xml:6:66-119
+71
+72        <uses-library
+72-->[androidx.wear.compose:compose-foundation:1.4.1] C:\Users\MrComputer2026\.gradle\caches\8.13\transforms\eec68a687a9f614596a825027816d908\transformed\compose-foundation-1.4.1\AndroidManifest.xml:23:9-25:40
+73            android:name="wear-sdk"
+73-->[androidx.wear.compose:compose-foundation:1.4.1] C:\Users\MrComputer2026\.gradle\caches\8.13\transforms\eec68a687a9f614596a825027816d908\transformed\compose-foundation-1.4.1\AndroidManifest.xml:24:13-36
+74            android:required="false" />
+74-->[androidx.wear.compose:compose-foundation:1.4.1] C:\Users\MrComputer2026\.gradle\caches\8.13\transforms\eec68a687a9f614596a825027816d908\transformed\compose-foundation-1.4.1\AndroidManifest.xml:25:13-37
+75
+76        <provider
+76-->[androidx.emoji2:emoji2:1.3.0] C:\Users\MrComputer2026\.gradle\caches\8.13\transforms\06e503805220ee517f41c4a540698f8c\transformed\emoji2-1.3.0\AndroidManifest.xml:24:9-32:20
+77            android:name="androidx.startup.InitializationProvider"
+77-->[androidx.emoji2:emoji2:1.3.0] C:\Users\MrComputer2026\.gradle\caches\8.13\transforms\06e503805220ee517f41c4a540698f8c\transformed\emoji2-1.3.0\AndroidManifest.xml:25:13-67
+78            android:authorities="com.foldworkout.app.androidx-startup"
+78-->[androidx.emoji2:emoji2:1.3.0] C:\Users\MrComputer2026\.gradle\caches\8.13\transforms\06e503805220ee517f41c4a540698f8c\transformed\emoji2-1.3.0\AndroidManifest.xml:26:13-68
+79            android:exported="false" >
+79-->[androidx.emoji2:emoji2:1.3.0] C:\Users\MrComputer2026\.gradle\caches\8.13\transforms\06e503805220ee517f41c4a540698f8c\transformed\emoji2-1.3.0\AndroidManifest.xml:27:13-37
+80            <meta-data
+80-->[androidx.emoji2:emoji2:1.3.0] C:\Users\MrComputer2026\.gradle\caches\8.13\transforms\06e503805220ee517f41c4a540698f8c\transformed\emoji2-1.3.0\AndroidManifest.xml:29:13-31:52
+81                android:name="androidx.emoji2.text.EmojiCompatInitializer"
+81-->[androidx.emoji2:emoji2:1.3.0] C:\Users\MrComputer2026\.gradle\caches\8.13\transforms\06e503805220ee517f41c4a540698f8c\transformed\emoji2-1.3.0\AndroidManifest.xml:30:17-75
+82                android:value="androidx.startup" />
+82-->[androidx.emoji2:emoji2:1.3.0] C:\Users\MrComputer2026\.gradle\caches\8.13\transforms\06e503805220ee517f41c4a540698f8c\transformed\emoji2-1.3.0\AndroidManifest.xml:31:17-49
+83            <meta-data
+83-->[androidx.lifecycle:lifecycle-process:2.8.3] C:\Users\MrComputer2026\.gradle\caches\8.13\transforms\4f95316302a1c70610993d77b34b5833\transformed\lifecycle-process-2.8.3\AndroidManifest.xml:29:13-31:52
+84                android:name="androidx.lifecycle.ProcessLifecycleInitializer"
+84-->[androidx.lifecycle:lifecycle-process:2.8.3] C:\Users\MrComputer2026\.gradle\caches\8.13\transforms\4f95316302a1c70610993d77b34b5833\transformed\lifecycle-process-2.8.3\AndroidManifest.xml:30:17-78
+85                android:value="androidx.startup" />
+85-->[androidx.lifecycle:lifecycle-process:2.8.3] C:\Users\MrComputer2026\.gradle\caches\8.13\transforms\4f95316302a1c70610993d77b34b5833\transformed\lifecycle-process-2.8.3\AndroidManifest.xml:31:17-49
+86            <meta-data
+86-->[androidx.profileinstaller:profileinstaller:1.4.0] C:\Users\MrComputer2026\.gradle\caches\8.13\transforms\f5df4c197d18480e816b6cc0910c0c08\transformed\profileinstaller-1.4.0\AndroidManifest.xml:29:13-31:52
+87                android:name="androidx.profileinstaller.ProfileInstallerInitializer"
+87-->[androidx.profileinstaller:profileinstaller:1.4.0] C:\Users\MrComputer2026\.gradle\caches\8.13\transforms\f5df4c197d18480e816b6cc0910c0c08\transformed\profileinstaller-1.4.0\AndroidManifest.xml:30:17-85
+88                android:value="androidx.startup" />
+88-->[androidx.profileinstaller:profileinstaller:1.4.0] C:\Users\MrComputer2026\.gradle\caches\8.13\transforms\f5df4c197d18480e816b6cc0910c0c08\transformed\profileinstaller-1.4.0\AndroidManifest.xml:31:17-49
+89        </provider>
+90
+91        <receiver
+91-->[androidx.profileinstaller:profileinstaller:1.4.0] C:\Users\MrComputer2026\.gradle\caches\8.13\transforms\f5df4c197d18480e816b6cc0910c0c08\transformed\profileinstaller-1.4.0\AndroidManifest.xml:34:9-52:20
+92            android:name="androidx.profileinstaller.ProfileInstallReceiver"
+92-->[androidx.profileinstaller:profileinstaller:1.4.0] C:\Users\MrComputer2026\.gradle\caches\8.13\transforms\f5df4c197d18480e816b6cc0910c0c08\transformed\profileinstaller-1.4.0\AndroidManifest.xml:35:13-76
+93            android:directBootAware="false"
+93-->[androidx.profileinstaller:profileinstaller:1.4.0] C:\Users\MrComputer2026\.gradle\caches\8.13\transforms\f5df4c197d18480e816b6cc0910c0c08\transformed\profileinstaller-1.4.0\AndroidManifest.xml:36:13-44
+94            android:enabled="true"
+94-->[androidx.profileinstaller:profileinstaller:1.4.0] C:\Users\MrComputer2026\.gradle\caches\8.13\transforms\f5df4c197d18480e816b6cc0910c0c08\transformed\profileinstaller-1.4.0\AndroidManifest.xml:37:13-35
+95            android:exported="true"
+95-->[androidx.profileinstaller:profileinstaller:1.4.0] C:\Users\MrComputer2026\.gradle\caches\8.13\transforms\f5df4c197d18480e816b6cc0910c0c08\transformed\profileinstaller-1.4.0\AndroidManifest.xml:38:13-36
+96            android:permission="android.permission.DUMP" >
+96-->[androidx.profileinstaller:profileinstaller:1.4.0] C:\Users\MrComputer2026\.gradle\caches\8.13\transforms\f5df4c197d18480e816b6cc0910c0c08\transformed\profileinstaller-1.4.0\AndroidManifest.xml:39:13-57
+97            <intent-filter>
+97-->[androidx.profileinstaller:profileinstaller:1.4.0] C:\Users\MrComputer2026\.gradle\caches\8.13\transforms\f5df4c197d18480e816b6cc0910c0c08\transformed\profileinstaller-1.4.0\AndroidManifest.xml:40:13-42:29
+98                <action android:name="androidx.profileinstaller.action.INSTALL_PROFILE" />
+98-->[androidx.profileinstaller:profileinstaller:1.4.0] C:\Users\MrComputer2026\.gradle\caches\8.13\transforms\f5df4c197d18480e816b6cc0910c0c08\transformed\profileinstaller-1.4.0\AndroidManifest.xml:41:17-91
+98-->[androidx.profileinstaller:profileinstaller:1.4.0] C:\Users\MrComputer2026\.gradle\caches\8.13\transforms\f5df4c197d18480e816b6cc0910c0c08\transformed\profileinstaller-1.4.0\AndroidManifest.xml:41:25-88
+99            </intent-filter>
+100            <intent-filter>
+100-->[androidx.profileinstaller:profileinstaller:1.4.0] C:\Users\MrComputer2026\.gradle\caches\8.13\transforms\f5df4c197d18480e816b6cc0910c0c08\transformed\profileinstaller-1.4.0\AndroidManifest.xml:43:13-45:29
+101                <action android:name="androidx.profileinstaller.action.SKIP_FILE" />
+101-->[androidx.profileinstaller:profileinstaller:1.4.0] C:\Users\MrComputer2026\.gradle\caches\8.13\transforms\f5df4c197d18480e816b6cc0910c0c08\transformed\profileinstaller-1.4.0\AndroidManifest.xml:44:17-85
+101-->[androidx.profileinstaller:profileinstaller:1.4.0] C:\Users\MrComputer2026\.gradle\caches\8.13\transforms\f5df4c197d18480e816b6cc0910c0c08\transformed\profileinstaller-1.4.0\AndroidManifest.xml:44:25-82
+102            </intent-filter>
+103            <intent-filter>
+103-->[androidx.profileinstaller:profileinstaller:1.4.0] C:\Users\MrComputer2026\.gradle\caches\8.13\transforms\f5df4c197d18480e816b6cc0910c0c08\transformed\profileinstaller-1.4.0\AndroidManifest.xml:46:13-48:29
+104                <action android:name="androidx.profileinstaller.action.SAVE_PROFILE" />
+104-->[androidx.profileinstaller:profileinstaller:1.4.0] C:\Users\MrComputer2026\.gradle\caches\8.13\transforms\f5df4c197d18480e816b6cc0910c0c08\transformed\profileinstaller-1.4.0\AndroidManifest.xml:47:17-88
+104-->[androidx.profileinstaller:profileinstaller:1.4.0] C:\Users\MrComputer2026\.gradle\caches\8.13\transforms\f5df4c197d18480e816b6cc0910c0c08\transformed\profileinstaller-1.4.0\AndroidManifest.xml:47:25-85
+105            </intent-filter>
+106            <intent-filter>
+106-->[androidx.profileinstaller:profileinstaller:1.4.0] C:\Users\MrComputer2026\.gradle\caches\8.13\transforms\f5df4c197d18480e816b6cc0910c0c08\transformed\profileinstaller-1.4.0\AndroidManifest.xml:49:13-51:29
+107                <action android:name="androidx.profileinstaller.action.BENCHMARK_OPERATION" />
+107-->[androidx.profileinstaller:profileinstaller:1.4.0] C:\Users\MrComputer2026\.gradle\caches\8.13\transforms\f5df4c197d18480e816b6cc0910c0c08\transformed\profileinstaller-1.4.0\AndroidManifest.xml:50:17-95
+107-->[androidx.profileinstaller:profileinstaller:1.4.0] C:\Users\MrComputer2026\.gradle\caches\8.13\transforms\f5df4c197d18480e816b6cc0910c0c08\transformed\profileinstaller-1.4.0\AndroidManifest.xml:50:25-92
+108            </intent-filter>
+109        </receiver>
+110    </application>
+111
+112</manifest>

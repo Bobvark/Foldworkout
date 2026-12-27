@@ -36,6 +36,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import com.foldworkout.app.service.PhoneWearSyncManager
 import com.foldworkout.app.ui.screens.HistoryScreen
 import com.foldworkout.app.ui.screens.SettingsScreen
 import com.foldworkout.app.ui.screens.WorkoutAdaptiveRoot
@@ -48,6 +49,11 @@ class MainActivity : ComponentActivity() {
     private val requestNotificationPermission = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { _ -> }
+
+    override fun onResume() {
+        super.onResume()
+        PhoneWearSyncManager.openWatchApp(this)
+    }
 
     @OptIn(ExperimentalMaterial3WindowSizeClassApi::class)
     override fun onCreate(savedInstanceState: Bundle?) {
