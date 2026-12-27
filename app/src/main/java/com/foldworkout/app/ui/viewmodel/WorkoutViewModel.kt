@@ -240,10 +240,13 @@ class WorkoutViewModel(application: Application) : AndroidViewModel(application)
             val currentMuscles = (_session.value.circuitA + _session.value.circuitB)
                 .map { it.muscleGroup }
                 .toSet()
+            val lastDoneMap = buildRealLastDoneMap(includeCurrentSession = true)
             val (a, b) = WorkoutGenerator.generateCircuits(
                 available = available,
                 conflicts = allConflicts,
-                recentlyWorkedMuscles = currentMuscles
+                recentlyWorkedMuscles = currentMuscles,
+                lastPerformedDateByExercise = lastDoneMap,
+                mediaFilter = { mediaRepo.hasMedia(it) }
             )
             val targetCardioSec = db.appSettingsDao().get()?.cardioTargetSeconds ?: 600
             val cardio = CardioGenerator.generateRandomPlan(targetDurationSeconds = targetCardioSec)
@@ -258,6 +261,21 @@ class WorkoutViewModel(application: Application) : AndroidViewModel(application)
                 planSource = "LOCAL"
             )
         }
+    }
+
+    private suspend fun buildRealLastDoneMap(includeCurrentSession: Boolean): Map<String, String> {
+        val map = db.workoutLogDao().getAll()
+            .filter { it.circuitLabel == "A" || it.circuitLabel == "B" }
+            .groupBy { it.exerciseName }
+            .mapValues { (_, list) -> list.maxOf { it.date } }
+            .toMutableMap()
+        if (includeCurrentSession) {
+            val today = LocalDate.now().toString()
+            (_session.value.circuitA + _session.value.circuitB).forEach {
+                map[it.exerciseName] = today
+            }
+        }
+        return map
     }
 
     private suspend fun persistPlannedWorkout(
@@ -647,10 +665,13 @@ class WorkoutViewModel(application: Application) : AndroidViewModel(application)
                 val workedTodayMuscles = (state.circuitA + state.circuitB)
                     .map { it.muscleGroup }
                     .toSet()
+                val lastDoneMap = buildRealLastDoneMap(includeCurrentSession = true)
                 val (nextA, nextB) = WorkoutGenerator.generateCircuits(
                     available = available,
                     conflicts = allConflicts,
-                    recentlyWorkedMuscles = workedTodayMuscles
+                    recentlyWorkedMuscles = workedTodayMuscles,
+                    lastPerformedDateByExercise = lastDoneMap,
+                    mediaFilter = { mediaRepo.hasMedia(it) }
                 )
                 val nextCardio = CardioGenerator.generateRandomPlan(targetDurationSeconds = nextCardioTarget)
                 persistPlannedWorkout(nextA, nextB, nextCardio, "LOCAL")

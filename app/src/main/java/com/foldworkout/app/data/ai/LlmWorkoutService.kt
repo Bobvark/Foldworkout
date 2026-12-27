@@ -81,14 +81,20 @@ class LlmWorkoutService {
         val blacklisted = baselines.filter { it.isBlacklisted }.map { it.exerciseName }
         val activeSkips = baselines.filter { (it.skipUntilEpochDay ?: 0L) > todayEpoch }
             .map { "${it.exerciseName} (until ${LocalDate.ofEpochDay(it.skipUntilEpochDay!!)})" }
-        val available = baselines.filter {
+        val realLogs = recentLogs.filter { it.circuitLabel == "A" || it.circuitLabel == "B" }
+        val lastDoneByEx = realLogs.groupBy { it.exerciseName }
+            .mapValues { (_, list) -> list.maxOf { it.date } }
+        val sortedByNovelty = baselines.filter {
             !it.isBlacklisted && (it.skipUntilEpochDay ?: 0L) <= todayEpoch && it.muscleGroup != "Cardio"
-        }.take(60).map {
+        }.sortedBy { lastDoneByEx[it.exerciseName] ?: "" }
+
+        val available = sortedByNovelty.take(60).map {
             buildJsonObject {
                 put("name", JsonPrimitive(it.exerciseName))
                 put("muscle", JsonPrimitive(it.muscleGroup))
                 put("weightLbs", JsonPrimitive(it.lastWeightLbs))
                 put("reps", JsonPrimitive(it.targetReps))
+                put("lastDone", JsonPrimitive(lastDoneByEx[it.exerciseName] ?: "NEVER"))
             }
         }
         val compactLogs = recentLogs.take(40).map {
@@ -133,13 +139,14 @@ class LlmWorkoutService {
         return """
             You are an expert strength & conditioning coach. Generate the user's NEXT workout as STRICT JSON ONLY (no markdown fences, no commentary).
             Rules:
-            1. Pick 3 exercises for circuitA and 3 exercises for circuitB from availableExercises (or close standard variations not in blacklist/skips).
-            2. NEVER put two exercises from conflictPairsNeverPairInSameCircuit in the same circuit.
-            3. MUSCLE ROTATION RULE: Prioritize muscle groups NOT in avoidOrDeprioritizeMusclesWorkedLastSession so tomorrow hits fresh muscles.
-            4. Use progressive overload or appropriate working weights (in lbs) and reps based on availableExercises and recentLogs2Weeks.
-            5. Pick 1 cardio machine from cardioMachines and build a structured interval plan (WARM_UP -> intervals -> COOL_DOWN) totaling roughly cardioTargetDurationSeconds seconds so the user progresses gradually. For MaxiClimber XL, keep resistanceCue fixed at "5/10" and use Full Steps, Half Steps, and Short Steps at faster or slower paces in speedCue.
-            6. KNEE-FRIENDLY RULE: If machineName is "Treadmill (with incline)", cap SPRINT/JOG intervals to <= 45 seconds paired with WALK/RECOVERY incline intervals.
-            7. Output exact JSON schema:
+            1. Pick 3 exercises for circuitA and 3 exercises for circuitB from availableExercises.
+            2. NOVELTY RULE: Prioritize exercises where lastDone is "NEVER" (or the oldest date) so the user cycles through all exercises before repeating any!
+            3. NEVER put two exercises from conflictPairsNeverPairInSameCircuit in the same circuit.
+            4. MUSCLE ROTATION RULE: Prioritize muscle groups NOT in avoidOrDeprioritizeMusclesWorkedLastSession so tomorrow hits fresh muscles.
+            5. Use progressive overload or appropriate working weights (in lbs) and reps based on availableExercises and recentLogs2Weeks.
+            6. Pick 1 cardio machine from cardioMachines and build a structured interval plan (WARM_UP -> intervals -> COOL_DOWN) totaling roughly cardioTargetDurationSeconds seconds so the user progresses gradually. For MaxiClimber XL, keep resistanceCue fixed at "5/10" and use Full Steps, Half Steps, and Short Steps at faster or slower paces in speedCue.
+            7. KNEE-FRIENDLY RULE: If machineName is "Treadmill (with incline)", cap SPRINT/JOG intervals to <= 45 seconds paired with WALK/RECOVERY incline intervals.
+            8. Output exact JSON schema:
             {
               "circuitA": [{"exerciseName":"...","muscleGroup":"...","equipment":"...","weightLbs":0.0,"reps":10,"isBodyweight":false,"isTimeBased":false,"durationSeconds":0}],
               "circuitB": [...3 items...],

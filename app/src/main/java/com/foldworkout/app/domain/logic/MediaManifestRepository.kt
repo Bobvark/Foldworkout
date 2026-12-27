@@ -14,6 +14,10 @@ class MediaManifestRepository(context: Context) {
         }
     }.getOrDefault(ExerciseMediaManifest())
 
+    fun hasMedia(exerciseName: String): Boolean {
+        return !getMediaForExercise(exerciseName).asset.isNullOrBlank()
+    }
+
     fun getMediaForExercise(exerciseName: String): ExerciseMediaEntry {
         manifest.exercises[exerciseName]?.let { return it }
         // Case-insensitive match

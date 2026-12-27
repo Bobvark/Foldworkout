@@ -29,10 +29,20 @@ object WorkoutGenerator {
         available: List<ExerciseBaselineEntity>,
         conflicts: List<ConflictPairEntity>,
         recentlyWorkedMuscles: Set<String> = emptySet(),
+        lastPerformedDateByExercise: Map<String, String> = emptyMap(),
+        mediaFilter: ((String) -> Boolean)? = null,
         random: Random = Random.Default
     ): Pair<List<CircuitExercisePlan>, List<CircuitExercisePlan>> {
         val conflictSet = toConflictSet(conflicts)
-        val pool = available.shuffled(random)
+        val withMedia = if (mediaFilter != null) {
+            available.filter { mediaFilter(it.exerciseName) }.ifEmpty { available }
+        } else {
+            available
+        }
+        // Shuffle first for randomness within the same novelty tier, then sort unseen -> oldest -> newest
+        val pool = withMedia
+            .shuffled(random)
+            .sortedBy { ex -> lastPerformedDateByExercise[ex.exerciseName] ?: "" }
 
         val allMuscles = listOf("Chest", "Back", "Legs", "Shoulders", "Arms", "Core")
         val fresh = allMuscles.filter { m -> recentlyWorkedMuscles.none { it.equals(m, ignoreCase = true) } }.shuffled(random)
