@@ -4,6 +4,8 @@ import kotlin.random.Random
 
 object RoastGenerator {
     private val roasts = listOf(
+        "Go work out, fat ass!",
+        "Get up and work out, fat ass! That barbell isn't lifting itself.",
         "Your barbell is gathering more dust than your excuses. Get up!",
         "Even the MaxiClimber is judging you from the corner. Move!",
         "Your Pixel Watch thinks you're a houseplant right now. Prove it wrong!",

@@ -8,6 +8,7 @@ import androidx.health.connect.client.HealthConnectClient
 import androidx.health.connect.client.PermissionController
 import com.foldworkout.app.data.health.HealthConnectManager
 import com.foldworkout.app.service.MediaControlHelper
+import com.foldworkout.app.service.RoastSpeakerService
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -302,12 +303,20 @@ fun SettingsScreen(
         }
 
         OutlinedButton(
-            onClick = { testRoastText = viewModel.getRandomRoastPreview() },
+            onClick = {
+                val roast = viewModel.getRandomRoastPreview()
+                testRoastText = roast
+                context.startService(
+                    Intent(context, RoastSpeakerService::class.java).apply {
+                        putExtra(RoastSpeakerService.EXTRA_ROAST_TEXT, roast)
+                    }
+                )
+            },
             modifier = Modifier.fillMaxWidth()
         ) {
             Icon(Icons.Default.Alarm, contentDescription = null)
             Spacer(modifier = Modifier.width(6.dp))
-            Text("Test Random Roast")
+            Text("Test Random Roast (Speak Aloud)")
         }
 
         testRoastText?.let { roast ->

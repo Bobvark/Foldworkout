@@ -4,12 +4,18 @@ import android.app.AlarmManager
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
+import android.app.Service
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.media.AudioAttributes
+import android.media.AudioFocusRequest
+import android.media.AudioManager
 import android.media.RingtoneManager
 import android.os.Build
+import android.os.IBinder
 import android.speech.tts.TextToSpeech
+import android.speech.tts.UtteranceProgressListener
 import androidx.core.app.NotificationCompat
 import com.foldworkout.app.FoldWorkoutApp
 import com.foldworkout.app.MainActivity
@@ -180,12 +186,99 @@ class WorkoutAlarmReceiver : BroadcastReceiver() {
     }
 
     private fun speakRoast(context: Context, roast: String) {
-        var tts: TextToSpeech? = null
-        tts = TextToSpeech(context.applicationContext) { status ->
-            if (status == TextToSpeech.SUCCESS) {
-                tts?.language = Locale.US
-                tts?.speak(roast, TextToSpeech.QUEUE_FLUSH, null, "roast_${System.currentTimeMillis()}")
+        val intent = Intent(context.applicationContext, RoastSpeakerService::class.java).apply {
+            putExtra(RoastSpeakerService.EXTRA_ROAST_TEXT, roast)
+        }
+        context.applicationContext.startService(intent)
+    }
+}
+
+class RoastSpeakerService : Service(), TextToSpeech.OnInitListener {
+
+    companion object {
+        const val EXTRA_ROAST_TEXT = "extra_roast_text"
+    }
+
+    private var tts: TextToSpeech? = null
+    private var pendingText: String = ""
+    private var ttsReady = false
+    private lateinit var audioManager: AudioManager
+    private var focusRequest: AudioFocusRequest? = null
+
+    override fun onCreate() {
+        super.onCreate()
+        audioManager = getSystemService(Context.AUDIO_SERVICE) as AudioManager
+        tts = TextToSpeech(this, this)
+    }
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        val text = intent?.getStringExtra(EXTRA_ROAST_TEXT).orEmpty()
+        if (text.isNotBlank()) {
+            pendingText = text
+            if (ttsReady) {
+                speakNow(text)
             }
+        } else {
+            stopSelf()
+        }
+        return START_NOT_STICKY
+    }
+
+    override fun onInit(status: Int) {
+        if (status == TextToSpeech.SUCCESS) {
+            tts?.language = Locale.US
+            tts?.setAudioAttributes(
+                AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_ALARM)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                    .build()
+            )
+            tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+                override fun onStart(utteranceId: String?) {}
+                override fun onDone(utteranceId: String?) {
+                    abandonFocus()
+                    stopSelf()
+                }
+                @Deprecated("Deprecated in Java")
+                override fun onError(utteranceId: String?) {
+                    abandonFocus()
+                    stopSelf()
+                }
+            })
+            ttsReady = true
+            if (pendingText.isNotBlank()) {
+                speakNow(pendingText)
+            }
+        } else {
+            stopSelf()
         }
     }
+
+    private fun speakNow(text: String) {
+        val attrs = AudioAttributes.Builder()
+            .setUsage(AudioAttributes.USAGE_ALARM)
+            .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+            .build()
+        val req = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)
+            .setAudioAttributes(attrs)
+            .setAcceptsDelayedFocusGain(false)
+            .build()
+        focusRequest = req
+        audioManager.requestAudioFocus(req)
+        tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "roast_${System.currentTimeMillis()}")
+    }
+
+    private fun abandonFocus() {
+        focusRequest?.let { audioManager.abandonAudioFocusRequest(it) }
+        focusRequest = null
+    }
+
+    override fun onDestroy() {
+        abandonFocus()
+        tts?.stop()
+        tts?.shutdown()
+        super.onDestroy()
+    }
+
+    override fun onBind(intent: Intent?): IBinder? = null
 }
