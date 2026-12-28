@@ -704,7 +704,8 @@ class WorkoutViewModel(application: Application) : AndroidViewModel(application)
                 val nextCardio = CardioGenerator.generateRandomPlan(targetDurationSeconds = nextCardioTarget)
                 persistPlannedWorkout(nextA, nextB, nextCardio, "LOCAL")
                 val msg = if (key.isNotBlank()) {
-                    "AI fallback to local generator: ${aiResult.exceptionOrNull()?.message}"
+                    val reason = aiResult.exceptionOrNull()?.message?.take(80) ?: "Unavailable"
+                    "AI busy ($reason) — next workout generated locally!"
                 } else {
                     "Next workout pre-generated locally for tomorrow!"
                 }

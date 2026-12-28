@@ -175,23 +175,34 @@ class LlmWorkoutService {
                 put("responseMimeType", JsonPrimitive("application/json"))
             })
         }
-        val req = Request.Builder()
-            .url("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=$apiKey")
-            .post(bodyJson.toString().toRequestBody("application/json".toMediaType()))
-            .build()
+        val models = listOf("gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.0-flash")
+        var lastError = "Gemini unavailable"
+        for (model in models) {
+            val req = Request.Builder()
+                .url("https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent?key=$apiKey")
+                .post(bodyJson.toString().toRequestBody("application/json".toMediaType()))
+                .build()
 
-        client.newCall(req).execute().use { resp ->
-            val respStr = resp.body?.string().orEmpty()
-            if (!resp.isSuccessful) error("Gemini API error ${resp.code}: $respStr")
-            val root = json.parseToJsonElement(respStr).jsonObject
-            return root["candidates"]?.jsonArray
-                ?.firstOrNull()?.jsonObject
-                ?.get("content")?.jsonObject
-                ?.get("parts")?.jsonArray
-                ?.firstOrNull()?.jsonObject
-                ?.get("text")?.jsonPrimitive?.content
-                ?: error("Empty Gemini response")
+            client.newCall(req).execute().use { resp ->
+                val respStr = resp.body?.string().orEmpty()
+                if (resp.isSuccessful) {
+                    val root = json.parseToJsonElement(respStr).jsonObject
+                    return root["candidates"]?.jsonArray
+                        ?.firstOrNull()?.jsonObject
+                        ?.get("content")?.jsonObject
+                        ?.get("parts")?.jsonArray
+                        ?.firstOrNull()?.jsonObject
+                        ?.get("text")?.jsonPrimitive?.content
+                        ?: error("Empty Gemini response")
+                }
+                lastError = "HTTP ${resp.code}"
+                if (resp.code != 503 && resp.code != 429) {
+                    error("Gemini API error ${resp.code}")
+                }
+                Thread.sleep(1000L)
+            }
         }
+        error("Gemini temporarily busy ($lastError)")
     }
 
     private fun callClaude(apiKey: String, prompt: String): String {
