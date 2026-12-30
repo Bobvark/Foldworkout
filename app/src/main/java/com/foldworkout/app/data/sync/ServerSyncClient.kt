@@ -3,8 +3,12 @@ package com.foldworkout.app.data.sync
 import android.content.Context
 import com.foldworkout.app.data.health.WatchVitalsSnapshot
 import com.foldworkout.app.data.local.AppDatabase
+import com.foldworkout.app.data.local.entity.AppSettingsEntity
 import com.foldworkout.app.data.local.entity.ConflictPairEntity
 import com.foldworkout.app.data.local.entity.ExerciseBaselineEntity
+import com.foldworkout.app.data.local.entity.WorkoutAlarmEntity
+import com.foldworkout.app.data.local.entity.WorkoutLogEntity
+import com.foldworkout.app.service.WorkoutAlarmScheduler
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
@@ -89,7 +93,9 @@ data class SyncPushPayload(
 data class SyncPullResponse(
     val baselines: List<SyncBaselineDto> = emptyList(),
     val conflicts: List<SyncConflictDto> = emptyList(),
-    val alarms: List<SyncAlarmDto> = emptyList()
+    val alarms: List<SyncAlarmDto> = emptyList(),
+    val logs: List<SyncLogDto> = emptyList(),
+    val cardioTargetSeconds: Int? = null
 )
 
 class ServerSyncClient(
@@ -127,7 +133,7 @@ class ServerSyncClient(
                     lastPerformedDate = it.lastPerformedDate
                 )
             }
-            val logs = db.workoutLogDao().getAll().take(500).map {
+            val logs = db.workoutLogDao().getAll().map {
                 SyncLogDto(
                     date = it.date,
                     exerciseName = it.exerciseName,
@@ -216,7 +222,53 @@ class ServerSyncClient(
                 )
             }
 
-            pulled.baselines.size + pulled.conflicts.size
+            var restoredLogs = 0
+            if (pulled.logs.isNotEmpty()) {
+                val existingKeys = db.workoutLogDao().getAll().mapTo(HashSet()) {
+                    "${it.date}|${it.exerciseName}|${it.circuitLabel}|${it.roundNumber}|${it.weightLbs}|${it.reps}|${it.durationSeconds}"
+                }
+                val toInsert = pulled.logs.mapNotNull { l ->
+                    val key = "${l.date}|${l.exerciseName}|${l.circuitLabel}|${l.roundNumber}|${l.weightLbs}|${l.reps}|${l.durationSeconds}"
+                    if (existingKeys.add(key)) {
+                        WorkoutLogEntity(
+                            date = l.date,
+                            exerciseName = l.exerciseName,
+                            reps = l.reps,
+                            weightLbs = l.weightLbs,
+                            durationSeconds = l.durationSeconds,
+                            circuitLabel = l.circuitLabel,
+                            roundNumber = l.roundNumber
+                        )
+                    } else null
+                }
+                if (toInsert.isNotEmpty()) {
+                    db.workoutLogDao().insertAll(toInsert)
+                    restoredLogs = toInsert.size
+                }
+            }
+
+            var restoredAlarms = 0
+            if (pulled.alarms.isNotEmpty() && db.workoutAlarmDao().getAll().isEmpty()) {
+                for (al in pulled.alarms) {
+                    val entity = WorkoutAlarmEntity(
+                        hour = al.hour,
+                        minute = al.minute,
+                        daysCsv = al.daysCsv,
+                        label = al.label,
+                        enabled = al.enabled
+                    )
+                    val id = db.workoutAlarmDao().upsert(entity)
+                    WorkoutAlarmScheduler.schedule(context, entity.copy(id = id))
+                    restoredAlarms++
+                }
+            }
+
+            pulled.cardioTargetSeconds?.let { targetSec ->
+                val current = db.appSettingsDao().get() ?: AppSettingsEntity()
+                db.appSettingsDao().upsert(current.copy(cardioTargetSeconds = targetSec))
+            }
+
+            pulled.baselines.size + pulled.conflicts.size + restoredLogs + restoredAlarms
         }
     }
 }

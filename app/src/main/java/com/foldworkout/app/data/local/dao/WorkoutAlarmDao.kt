@@ -12,6 +12,9 @@ interface WorkoutAlarmDao {
     @Query("SELECT * FROM workout_alarms ORDER BY hour ASC, minute ASC")
     fun observeAll(): Flow<List<WorkoutAlarmEntity>>
 
+    @Query("SELECT * FROM workout_alarms ORDER BY hour ASC, minute ASC")
+    suspend fun getAll(): List<WorkoutAlarmEntity>
+
     @Query("SELECT * FROM workout_alarms WHERE enabled = 1")
     suspend fun getAllEnabled(): List<WorkoutAlarmEntity>
 

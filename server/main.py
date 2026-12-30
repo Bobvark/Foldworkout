@@ -278,13 +278,30 @@ def sync_pull():
         baselines = [dict(r) for r in conn.execute("SELECT * FROM baselines ORDER BY exerciseName").fetchall()]
         conflicts = [dict(r) for r in conn.execute("SELECT * FROM conflicts ORDER BY exerciseA, exerciseB").fetchall()]
         alarms = [dict(r) for r in conn.execute("SELECT * FROM workout_alarms ORDER BY hour, minute").fetchall()]
+        logs = [
+            dict(r)
+            for r in conn.execute(
+                "SELECT date, exerciseName, reps, weightLbs, durationSeconds, circuitLabel, roundNumber "
+                "FROM workout_logs ORDER BY date ASC, id ASC"
+            ).fetchall()
+        ]
+        cardio_row = conn.execute(
+            "SELECT value FROM server_meta WHERE key = 'cardioTargetSeconds'"
+        ).fetchone()
     for b in baselines:
         b["isBodyweight"] = bool(b["isBodyweight"])
         b["isTimeBased"] = bool(b["isTimeBased"])
         b["isBlacklisted"] = bool(b["isBlacklisted"])
     for al in alarms:
         al["enabled"] = bool(al["enabled"])
-    return {"baselines": baselines, "conflicts": conflicts, "alarms": alarms}
+    cardio_target = int(cardio_row["value"]) if cardio_row else 600
+    return {
+        "baselines": baselines,
+        "conflicts": conflicts,
+        "alarms": alarms,
+        "logs": logs,
+        "cardioTargetSeconds": cardio_target,
+    }
 
 
 @app.get("/api/dashboard", dependencies=[Depends(verify_token)])

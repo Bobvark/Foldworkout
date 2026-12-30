@@ -12,6 +12,7 @@ import com.foldworkout.app.data.backup.BackupManager
 import com.foldworkout.app.data.backup.BackupReminderWorker
 import com.foldworkout.app.data.health.HealthConnectManager
 import com.foldworkout.app.data.health.WatchVitalsSnapshot
+import com.foldworkout.app.data.sync.DailySyncWorker
 import com.foldworkout.app.data.sync.ServerSyncClient
 import com.foldworkout.app.data.local.entity.AppSettingsEntity
 import com.foldworkout.app.data.local.entity.ConflictPairEntity
@@ -163,6 +164,7 @@ class WorkoutViewModel(application: Application) : AndroidViewModel(application)
         viewModelScope.launch {
             initializeAppData()
             refreshHealthConnectStatus()
+            DailySyncWorker.scheduleIfConfigured(getApplication(), _serverUrl.value)
         }
         viewModelScope.launch {
             while (true) {
@@ -869,7 +871,8 @@ class WorkoutViewModel(application: Application) : AndroidViewModel(application)
         apiKeyStore.setServerToken(token)
         _serverUrl.value = apiKeyStore.getServerUrl()
         _serverToken.value = apiKeyStore.getServerToken()
-        _session.value = _session.value.copy(statusMessage = "Saved companion server config")
+        DailySyncWorker.scheduleIfConfigured(getApplication(), _serverUrl.value)
+        _session.value = _session.value.copy(statusMessage = "Saved companion server config (daily backup enabled)")
     }
 
     fun syncWithCompanionServer() {
@@ -880,13 +883,43 @@ class WorkoutViewModel(application: Application) : AndroidViewModel(application)
             return
         }
         viewModelScope.launch {
+            val isFreshInstall = db.workoutLogDao().count() == 0
             val snap = if (_healthConnectGranted.value) healthConnectManager.readVitalsSnapshot() else _watchVitals.value
-            val pushRes = serverSyncClient.pushToServer(url, token, snap)
+            if (isFreshInstall) {
+                val pullRes = serverSyncClient.pullFromServer(url, token)
+                val pushRes = if (pullRes.isSuccess) serverSyncClient.pushToServer(url, token, snap) else Result.success(Unit)
+                val msg = when {
+                    pullRes.isSuccess && pushRes.isSuccess -> "Restored & synced with server (${pullRes.getOrDefault(0)} items)"
+                    pullRes.isFailure -> "Server restore failed: ${pullRes.exceptionOrNull()?.message}"
+                    else -> "Server push failed: ${pushRes.exceptionOrNull()?.message}"
+                }
+                _session.value = _session.value.copy(statusMessage = msg)
+            } else {
+                val pushRes = serverSyncClient.pushToServer(url, token, snap)
+                val pullRes = serverSyncClient.pullFromServer(url, token)
+                val msg = when {
+                    pushRes.isSuccess && pullRes.isSuccess -> "Synced with server (pulled ${pullRes.getOrDefault(0)} items)"
+                    pushRes.isFailure -> "Server push failed: ${pushRes.exceptionOrNull()?.message}"
+                    else -> "Server pull failed: ${pullRes.exceptionOrNull()?.message}"
+                }
+                _session.value = _session.value.copy(statusMessage = msg)
+            }
+        }
+    }
+
+    fun restoreFromServer() {
+        val url = _serverUrl.value
+        val token = _serverToken.value
+        if (url.isBlank()) {
+            _session.value = _session.value.copy(statusMessage = "Enter your Companion Server URL first")
+            return
+        }
+        viewModelScope.launch {
             val pullRes = serverSyncClient.pullFromServer(url, token)
-            val msg = when {
-                pushRes.isSuccess && pullRes.isSuccess -> "Synced with server (pulled ${pullRes.getOrDefault(0)} items)"
-                pushRes.isFailure -> "Server push failed: ${pushRes.exceptionOrNull()?.message}"
-                else -> "Server pull failed: ${pullRes.exceptionOrNull()?.message}"
+            val msg = if (pullRes.isSuccess) {
+                "Restored ${pullRes.getOrDefault(0)} items (weights, logs, rules, alarms) from server"
+            } else {
+                "Server restore failed: ${pullRes.exceptionOrNull()?.message}"
             }
             _session.value = _session.value.copy(statusMessage = msg)
         }

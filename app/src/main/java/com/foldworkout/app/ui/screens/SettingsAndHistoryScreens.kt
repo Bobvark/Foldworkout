@@ -474,6 +474,15 @@ fun SettingsScreen(
                 Text("Sync Now")
             }
         }
+        OutlinedButton(
+            onClick = {
+                viewModel.saveServerConfig(serverUrlInput, serverTokenInput)
+                viewModel.restoreFromServer()
+            },
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text("Restore Full Backup from Server (New Phone)")
+        }
 
         HorizontalDivider()
 
