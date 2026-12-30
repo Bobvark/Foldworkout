@@ -80,6 +80,18 @@ def init_db():
                 key TEXT PRIMARY KEY,
                 value TEXT NOT NULL
             );
+            CREATE TABLE IF NOT EXISTS daily_vitals (
+                date TEXT PRIMARY KEY,
+                latestBpm INTEGER,
+                restingBpm INTEGER,
+                steps INTEGER NOT NULL DEFAULT 0,
+                calories INTEGER NOT NULL DEFAULT 0,
+                updatedAtEpochMs INTEGER NOT NULL DEFAULT 0
+            );
+            CREATE TABLE IF NOT EXISTS hr_samples (
+                timestampIso TEXT PRIMARY KEY,
+                bpm INTEGER NOT NULL
+            );
             """
         )
 
@@ -134,12 +146,27 @@ class AlarmDto(BaseModel):
     enabled: bool = True
 
 
+class HrSampleDto(BaseModel):
+    timestampIso: str
+    bpm: int
+
+
+class VitalsDto(BaseModel):
+    date: str
+    latestBpm: Optional[int] = None
+    restingBpm: Optional[int] = None
+    steps: int = 0
+    calories: int = 0
+    hrSamples: List[HrSampleDto] = []
+
+
 class SyncPayload(BaseModel):
     baselines: List[BaselineDto] = []
     logs: List[LogDto] = []
     conflicts: List[ConflictDto] = []
     alarms: List[AlarmDto] = []
     cardioTargetSeconds: int = 600
+    vitals: Optional[VitalsDto] = None
 
 
 class BaselinePatch(BaseModel):
@@ -213,6 +240,27 @@ def sync_workout(payload: SyncPayload):
                         (al.hour, al.minute, al.daysCsv, al.label, int(al.enabled)),
                     )
 
+        if payload.vitals is not None:
+            v = payload.vitals
+            conn.execute(
+                """
+                INSERT INTO daily_vitals (date, latestBpm, restingBpm, steps, calories, updatedAtEpochMs)
+                VALUES (?, ?, ?, ?, ?, ?)
+                ON CONFLICT(date) DO UPDATE SET
+                    latestBpm = COALESCE(excluded.latestBpm, daily_vitals.latestBpm),
+                    restingBpm = COALESCE(excluded.restingBpm, daily_vitals.restingBpm),
+                    steps = MAX(daily_vitals.steps, excluded.steps),
+                    calories = MAX(daily_vitals.calories, excluded.calories),
+                    updatedAtEpochMs = excluded.updatedAtEpochMs
+                """,
+                (v.date, v.latestBpm, v.restingBpm, v.steps, v.calories, int(time.time() * 1000)),
+            )
+            for s in v.hrSamples:
+                conn.execute(
+                    "INSERT OR IGNORE INTO hr_samples (timestampIso, bpm) VALUES (?, ?)",
+                    (s.timestampIso, s.bpm),
+                )
+
         conn.execute(
             "INSERT OR REPLACE INTO server_meta (key, value) VALUES ('cardioTargetSeconds', ?)",
             (str(payload.cardioTargetSeconds),),
@@ -248,6 +296,22 @@ def get_dashboard():
         alarms = [dict(r) for r in conn.execute("SELECT * FROM workout_alarms ORDER BY hour, minute").fetchall()]
         meta_rows = conn.execute("SELECT * FROM server_meta").fetchall()
         meta = {r["key"]: r["value"] for r in meta_rows}
+        latest_vitals_row = conn.execute(
+            "SELECT * FROM daily_vitals ORDER BY date DESC LIMIT 1"
+        ).fetchone()
+        hr_rows = conn.execute(
+            "SELECT timestampIso, bpm FROM hr_samples ORDER BY timestampIso DESC LIMIT 40"
+        ).fetchall()
+
+    vitals_data = dict(latest_vitals_row) if latest_vitals_row else {
+        "date": None,
+        "latestBpm": None,
+        "restingBpm": None,
+        "steps": 0,
+        "calories": 0,
+        "updatedAtEpochMs": 0,
+    }
+    hr_samples = [dict(r) for r in reversed(hr_rows)]
 
     real_logs = [l for l in logs if l["circuitLabel"] in ("A", "B", "Cardio", "Cardio (Quit Early)", "Imported")]
     workout_dates = sorted({l["date"] for l in real_logs})
@@ -317,16 +381,121 @@ def get_dashboard():
     for al in alarms:
         al["enabled"] = bool(al["enabled"])
 
+    from datetime import date as dt_date, timedelta
+    today = dt_date.today()
+    parsed_dates = []
+    for d in workout_dates:
+        try:
+            parsed_dates.append(dt_date.fromisoformat(d))
+        except ValueError:
+            pass
+    parsed_dates = sorted(set(parsed_dates))
+    date_set = set(parsed_dates)
+
+    # Current & best streak
+    current_streak = 0
+    cursor = today if today in date_set else (today - timedelta(days=1))
+    while cursor in date_set:
+        current_streak += 1
+        cursor -= timedelta(days=1)
+
+    best_streak = 0
+    run_streak = 0
+    prev_d = None
+    for d in parsed_dates:
+        if prev_d is not None and (d - prev_d).days == 1:
+            run_streak += 1
+        else:
+            run_streak = 1
+        if run_streak > best_streak:
+            best_streak = run_streak
+        prev_d = d
+
+    days_last_7 = sum(1 for d in parsed_dates if (today - d).days < 7)
+    cardio_sec = int(meta.get("cardioTargetSeconds", "600"))
+    steps_val = vitals_data.get("steps") or 0
+    rhr_val = vitals_data.get("restingBpm")
+
+    xp = len(workout_dates) * 100 + len(real_logs) * 5 + (steps_val // 500) * 5
+    level = 1 + (xp // 500)
+    xp_in_level = xp % 500
+    ranks = [
+        (7000, "Unstoppable Legend"),
+        (3500, "51-Year-Old Beast"),
+        (1500, "Morning Grinder"),
+        (500, "Iron Regular"),
+        (0, "Garage Rookie"),
+    ]
+    rank_title = next(title for thresh, title in ranks if xp >= thresh)
+
+    badges = [
+        {"name": "First Sweat", "desc": "Log at least 1 workout", "unlocked": len(workout_dates) >= 1},
+        {"name": "3-Day Streak", "desc": "Train 3 days in a row", "unlocked": best_streak >= 3},
+        {"name": "Week Warrior", "desc": "Train 4+ days in 7 days", "unlocked": days_last_7 >= 4},
+        {"name": "10K Club", "desc": "Lift 10,000+ total lbs", "unlocked": total_volume >= 10000},
+        {"name": "50K Iron", "desc": "Lift 50,000+ total lbs", "unlocked": total_volume >= 50000},
+        {"name": "Watch Synced", "desc": "Pull live HR from Pixel Watch", "unlocked": bool(vitals_data.get("latestBpm") or hr_samples)},
+        {"name": "8K Stepper", "desc": "Hit 8,000+ steps in a day", "unlocked": steps_val >= 8000},
+        {"name": "20-Min Engine", "desc": "Reach 20:00 cardio target", "unlocked": cardio_sec >= 1200},
+    ]
+
+    benchmarks = [
+        {
+            "metric": "Resting Heart Rate",
+            "yours": f"{rhr_val} bpm" if rhr_val is not None else "Waiting for Watch",
+            "adultTarget": "60–75 bpm (Age 51 fit: <65)",
+            "status": (
+                "AHEAD" if (rhr_val is not None and rhr_val <= 65)
+                else ("ON_TRACK" if (rhr_val is not None and rhr_val <= 80)
+                else ("NEEDS_WORK" if rhr_val is not None else "PENDING"))
+            ),
+        },
+        {
+            "metric": "Daily Steps",
+            "yours": f"{steps_val:,}",
+            "adultTarget": "8,000+ steps/day (CDC longevity)",
+            "status": "AHEAD" if steps_val >= 10000 else ("ON_TRACK" if steps_val >= 8000 else "NEEDS_WORK"),
+        },
+        {
+            "metric": "Weekly Workouts",
+            "yours": f"{days_last_7} / 7 days",
+            "adultTarget": "3–5 sessions/week (AHA)",
+            "status": "AHEAD" if days_last_7 >= 5 else ("ON_TRACK" if days_last_7 >= 3 else "NEEDS_WORK"),
+        },
+        {
+            "metric": "Cardio Endurance Target",
+            "yours": f"{cardio_sec // 60}:{cardio_sec % 60:02d}",
+            "adultTarget": "20:00+ continuous intervals",
+            "status": "AHEAD" if cardio_sec >= 1200 else ("ON_TRACK" if cardio_sec >= 600 else "NEEDS_WORK"),
+        },
+    ]
+
     return {
         "summary": {
             "totalWorkoutDays": len(workout_dates),
             "totalLoggedSets": len(real_logs),
             "totalVolumeLbs": round(total_volume),
-            "cardioTargetSeconds": int(meta.get("cardioTargetSeconds", "600")),
+            "cardioTargetSeconds": cardio_sec,
             "improvingCount": sum(1 for p in progress_list if p["status"] == "IMPROVING"),
             "decliningCount": sum(1 for p in progress_list if p["status"] == "DECLINING"),
             "monthlyVolume": [{"month": k, "volume": round(v)} for k, v in sorted(weekly.items())],
         },
+        "vitals": {
+            **vitals_data,
+            "hrSamples": hr_samples,
+        },
+        "gamification": {
+            "xp": xp,
+            "level": level,
+            "xpInLevel": xp_in_level,
+            "xpForNext": 500,
+            "rankTitle": rank_title,
+            "currentStreak": current_streak,
+            "bestStreak": best_streak,
+            "workoutDaysLast7": days_last_7,
+            "badges": badges,
+        },
+        "benchmarks": benchmarks,
         "progress": progress_list,
         "baselines": baselines,
         "conflicts": conflicts,

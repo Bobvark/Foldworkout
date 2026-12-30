@@ -37,9 +37,15 @@
     th, td { text-align: left; padding: 10px 8px; border-bottom: 1px solid #1e293b; font-size: 0.92rem; }
     th { color: var(--muted); font-weight: 600; }
     .badge { padding: 3px 8px; border-radius: 6px; font-size: 0.78rem; font-weight: 700; display: inline-block; }
-    .IMPROVING { background: rgba(74,222,128,0.18); color: var(--primary); }
-    .DECLINING { background: rgba(248,113,113,0.18); color: var(--danger); }
-    .STEADY, .NEW { background: rgba(56,189,248,0.18); color: var(--accent); }
+    .IMPROVING, .AHEAD { background: rgba(74,222,128,0.18); color: var(--primary); }
+    .DECLINING, .NEEDS_WORK { background: rgba(248,113,113,0.18); color: var(--danger); }
+    .STEADY, .NEW, .ON_TRACK, .PENDING { background: rgba(56,189,248,0.18); color: var(--accent); }
+    .xp-bar-bg { width: 100%; height: 10px; background: var(--surface2); border-radius: 999px; overflow: hidden; margin-top: 8px; }
+    .xp-bar-fill { height: 100%; background: linear-gradient(90deg, var(--primary), var(--accent)); border-radius: 999px; }
+    .badge-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 10px; margin-top: 10px; }
+    .ach-card { background: var(--surface2); border-radius: 10px; padding: 10px 12px; border: 1px solid #334155; }
+    .ach-card.locked { opacity: 0.45; }
+    .ach-card.unlocked { border-color: var(--primary); }
     .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
     .hidden { display: none; }
     .bar-wrap { display: flex; align-items: flex-end; gap: 12px; height: 120px; padding-top: 12px; }
@@ -54,10 +60,11 @@
       <h1>4Lifting Companion</h1>
       <div class="muted">Workout progress, circuit conflict rules, baselines &amp; roast alarms</div>
     </div>
-    <div class="token-bar">
-      <input id="tokenInput" type="password" placeholder="SYNC_API_TOKEN (if set)" />
-      <button class="primary" onclick="saveTokenAndLoad()">Connect</button>
-    </div>
+    <form class="token-bar" onsubmit="return saveTokenAndLoad(event)">
+      <input type="text" name="username" value="4lifting" autocomplete="username" style="display:none" />
+      <input id="tokenInput" name="password" type="password" autocomplete="current-password" placeholder="SYNC_API_TOKEN (if set)" />
+      <button class="primary" type="submit">Connect</button>
+    </form>
   </header>
 
   <div class="tabs">
@@ -75,6 +82,47 @@
       <div class="card"><div class="muted">Total Volume</div><div class="stat-val" id="statVol">0 lb</div></div>
       <div class="card"><div class="muted">Cardio Target</div><div class="stat-val" id="statCardio">10:00</div></div>
       <div class="card"><div class="muted">Lifts Improving / Declining</div><div class="stat-val" id="statTrend">0 / 0</div></div>
+    </div>
+
+    <div class="card" style="margin-bottom: 16px;">
+      <div class="row" style="justify-content: space-between;">
+        <div>
+          <div class="muted">MORNING MOTIVATION &amp; RANK</div>
+          <div style="font-size: 1.35rem; font-weight: 800; color: var(--primary);" id="gamifyRank">Level 1 • Garage Rookie</div>
+        </div>
+        <div class="row">
+          <div class="card" style="padding: 8px 14px;"><span class="muted">Streak:</span> <strong id="gamifyStreak">0d</strong></div>
+          <div class="card" style="padding: 8px 14px;"><span class="muted">Best:</span> <strong id="gamifyBest">0d</strong></div>
+          <div class="card" style="padding: 8px 14px;"><span class="muted">XP:</span> <strong id="gamifyXp">0</strong></div>
+        </div>
+      </div>
+      <div class="xp-bar-bg"><div class="xp-bar-fill" id="xpBarFill" style="width:0%"></div></div>
+      <div class="muted" style="margin-top: 6px;" id="xpNextLabel">0 / 500 XP to next level</div>
+    </div>
+
+    <div class="grid">
+      <div class="card"><div class="muted">Watch Heart Rate</div><div class="stat-val" id="vitalHr">-- bpm</div></div>
+      <div class="card"><div class="muted">Resting HR</div><div class="stat-val" id="vitalRhr">-- bpm</div></div>
+      <div class="card"><div class="muted">Today's Steps</div><div class="stat-val" id="vitalSteps">0</div></div>
+      <div class="card"><div class="muted">Calories Burned</div><div class="stat-val" id="vitalCals">0 kcal</div></div>
+    </div>
+
+    <div class="card" style="margin-bottom: 16px;">
+      <strong>Recent Watch Heart Rate Samples</strong>
+      <div id="hrChart" class="bar-wrap"></div>
+    </div>
+
+    <div class="card" style="margin-bottom: 16px;">
+      <strong>Adult Benchmarks (Age 51 Reference)</strong>
+      <table>
+        <thead><tr><th>Metric</th><th>You</th><th>Adult Target</th><th>Status</th></tr></thead>
+        <tbody id="benchmarksBody"></tbody>
+      </table>
+    </div>
+
+    <div class="card" style="margin-bottom: 16px;">
+      <strong>Achievement Badges</strong>
+      <div id="badgesGrid" class="badge-grid"></div>
     </div>
 
     <div class="card" style="margin-bottom: 16px;">
@@ -159,9 +207,11 @@ function headers() {
   return h;
 }
 
-function saveTokenAndLoad() {
+function saveTokenAndLoad(e) {
+  if (e) e.preventDefault();
   localStorage.setItem('4lifting_token', document.getElementById('tokenInput').value.trim());
   loadDashboard();
+  return false;
 }
 
 function showTab(name, btn) {
@@ -186,6 +236,39 @@ async function loadDashboard() {
 
 function renderSummary() {
   const s = DATA.summary;
+  const g = DATA.gamification || {};
+  const v = DATA.vitals || {};
+  const bm = DATA.benchmarks || [];
+
+  document.getElementById('gamifyRank').textContent = `Level ${g.level || 1} • ${g.rankTitle || 'Garage Rookie'}`;
+  document.getElementById('gamifyStreak').textContent = `${g.currentStreak || 0}d`;
+  document.getElementById('gamifyBest').textContent = `${g.bestStreak || 0}d`;
+  document.getElementById('gamifyXp').textContent = (g.xp || 0).toLocaleString();
+  const xpPct = Math.min(100, Math.round(((g.xpInLevel || 0) / (g.xpForNext || 500)) * 100));
+  document.getElementById('xpBarFill').style.width = xpPct + '%';
+  document.getElementById('xpNextLabel').textContent = `${g.xpInLevel || 0} / ${g.xpForNext || 500} XP to Level ${(g.level || 1) + 1}`;
+
+  document.getElementById('vitalHr').textContent = v.latestBpm ? `${v.latestBpm} bpm` : '-- bpm';
+  document.getElementById('vitalRhr').textContent = v.restingBpm ? `${v.restingBpm} bpm` : '-- bpm';
+  document.getElementById('vitalSteps').textContent = (v.steps || 0).toLocaleString();
+  document.getElementById('vitalCals').textContent = `${(v.calories || 0).toLocaleString()} kcal`;
+
+  const hrChart = document.getElementById('hrChart');
+  const hrs = v.hrSamples || [];
+  const maxHr = Math.max(120, ...hrs.map(x => x.bpm));
+  hrChart.innerHTML = hrs.length ? hrs.map(h => {
+    const pct = Math.max(10, Math.round((h.bpm / maxHr) * 100));
+    return `<div class="bar-col"><div class="muted">${h.bpm}</div><div class="bar" style="height:${pct}%; background: var(--danger);"></div><div class="muted">${(h.timestampIso || '').slice(11,16)}</div></div>`;
+  }).join('') : '<div class="muted">Open Health Connect &amp; sync from the phone to see Pixel Watch HR samples.</div>';
+
+  document.getElementById('benchmarksBody').innerHTML = bm.map(row =>
+    `<tr><td><strong>${row.metric}</strong></td><td>${row.yours}</td><td class="muted">${row.adultTarget}</td><td><span class="badge ${row.status}">${row.status.replace('_', ' ')}</span></td></tr>`
+  ).join('');
+
+  document.getElementById('badgesGrid').innerHTML = (g.badges || []).map(b =>
+    `<div class="ach-card ${b.unlocked ? 'unlocked' : 'locked'}"><div><strong>${b.unlocked ? '🏆 ' : '🔒 '}${b.name}</strong></div><div class="muted">${b.desc}</div></div>`
+  ).join('');
+
   document.getElementById('statDays').textContent = s.totalWorkoutDays || 0;
   document.getElementById('statSets').textContent = s.totalLoggedSets || 0;
   document.getElementById('statVol').textContent = (s.totalVolumeLbs || 0).toLocaleString() + ' lb';

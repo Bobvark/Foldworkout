@@ -1,11 +1,10 @@
 package com.foldworkout.app.data.sync
 
+import android.content.Context
+import com.foldworkout.app.data.health.WatchVitalsSnapshot
 import com.foldworkout.app.data.local.AppDatabase
 import com.foldworkout.app.data.local.entity.ConflictPairEntity
 import com.foldworkout.app.data.local.entity.ExerciseBaselineEntity
-import com.foldworkout.app.data.local.entity.WorkoutAlarmEntity
-import com.foldworkout.app.service.WorkoutAlarmScheduler
-import android.content.Context
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
@@ -14,6 +13,7 @@ import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
+import java.time.LocalDate
 import java.util.concurrent.TimeUnit
 
 @Serializable
@@ -60,12 +60,29 @@ data class SyncAlarmDto(
 )
 
 @Serializable
+data class SyncHrSampleDto(
+    val timestampIso: String,
+    val bpm: Long
+)
+
+@Serializable
+data class SyncVitalsDto(
+    val date: String,
+    val latestBpm: Long? = null,
+    val restingBpm: Long? = null,
+    val steps: Long = 0,
+    val calories: Long = 0,
+    val hrSamples: List<SyncHrSampleDto> = emptyList()
+)
+
+@Serializable
 data class SyncPushPayload(
     val baselines: List<SyncBaselineDto>,
     val logs: List<SyncLogDto>,
     val conflicts: List<SyncConflictDto>,
     val alarms: List<SyncAlarmDto>,
-    val cardioTargetSeconds: Int
+    val cardioTargetSeconds: Int,
+    val vitals: SyncVitalsDto? = null
 )
 
 @Serializable
@@ -86,7 +103,11 @@ class ServerSyncClient(
 
     private val json = Json { ignoreUnknownKeys = true }
 
-    suspend fun pushToServer(serverUrl: String, token: String): Result<Unit> = withContext(Dispatchers.IO) {
+    suspend fun pushToServer(
+        serverUrl: String,
+        token: String,
+        vitals: WatchVitalsSnapshot? = null
+    ): Result<Unit> = withContext(Dispatchers.IO) {
         runCatching {
             require(serverUrl.isNotBlank()) { "Server URL is blank" }
             val baselines = db.exerciseBaselineDao().getAll().map {
@@ -124,10 +145,20 @@ class ServerSyncClient(
                 SyncAlarmDto(it.hour, it.minute, it.daysCsv, it.label, it.enabled)
             }
             val cardioSec = db.appSettingsDao().get()?.cardioTargetSeconds ?: 600
+            val vitalsDto = vitals?.let { v ->
+                SyncVitalsDto(
+                    date = LocalDate.now().toString(),
+                    latestBpm = v.latestBpm,
+                    restingBpm = v.restingBpm,
+                    steps = v.todaySteps,
+                    calories = v.todayCalories,
+                    hrSamples = v.recentHrSamples.map { (ts, bpm) -> SyncHrSampleDto(ts, bpm) }
+                )
+            }
 
             val body = json.encodeToString(
                 SyncPushPayload.serializer(),
-                SyncPushPayload(baselines, logs, conflicts, alarms, cardioSec)
+                SyncPushPayload(baselines, logs, conflicts, alarms, cardioSec, vitalsDto)
             )
             val builder = Request.Builder()
                 .url("${serverUrl.trimEnd('/')}/api/sync/workout")

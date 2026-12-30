@@ -11,6 +11,7 @@ import com.foldworkout.app.data.ai.LlmWorkoutService
 import com.foldworkout.app.data.backup.BackupManager
 import com.foldworkout.app.data.backup.BackupReminderWorker
 import com.foldworkout.app.data.health.HealthConnectManager
+import com.foldworkout.app.data.health.WatchVitalsSnapshot
 import com.foldworkout.app.data.sync.ServerSyncClient
 import com.foldworkout.app.data.local.entity.AppSettingsEntity
 import com.foldworkout.app.data.local.entity.ConflictPairEntity
@@ -143,6 +144,9 @@ class WorkoutViewModel(application: Application) : AndroidViewModel(application)
     private val _watchHeartRateBpm = MutableStateFlow<Long?>(null)
     val watchHeartRateBpm: StateFlow<Long?> = _watchHeartRateBpm.asStateFlow()
 
+    private val _watchVitals = MutableStateFlow(WatchVitalsSnapshot())
+    val watchVitals: StateFlow<WatchVitalsSnapshot> = _watchVitals.asStateFlow()
+
     data class SetHistoryEntry(
         val circuit: Char,
         val round: Int,
@@ -163,9 +167,11 @@ class WorkoutViewModel(application: Application) : AndroidViewModel(application)
         viewModelScope.launch {
             while (true) {
                 if (_healthConnectGranted.value) {
-                    _watchHeartRateBpm.value = healthConnectManager.readLatestHeartRateBpm()
+                    val snap = healthConnectManager.readVitalsSnapshot()
+                    _watchVitals.value = snap
+                    _watchHeartRateBpm.value = snap.latestBpm
                 }
-                delay(15_000L)
+                delay(60_000L)
             }
         }
         viewModelScope.launch {
@@ -200,7 +206,9 @@ class WorkoutViewModel(application: Application) : AndroidViewModel(application)
             _healthConnectAvailable.value = healthConnectManager.isAvailable()
             _healthConnectGranted.value = healthConnectManager.hasAllPermissions()
             if (_healthConnectGranted.value) {
-                _watchHeartRateBpm.value = healthConnectManager.readLatestHeartRateBpm()
+                val snap = healthConnectManager.readVitalsSnapshot()
+                _watchVitals.value = snap
+                _watchHeartRateBpm.value = snap.latestBpm
             }
         }
     }
@@ -655,11 +663,12 @@ class WorkoutViewModel(application: Application) : AndroidViewModel(application)
                 )
             }
 
-            // Auto-push workout & baselines to Companion Web Server if configured
+            // Auto-push workout, baselines & watch vitals to Companion Web Server if configured
             val url = apiKeyStore.getServerUrl()
             val token = apiKeyStore.getServerToken()
             if (url.isNotBlank()) {
-                serverSyncClient.pushToServer(url, token)
+                val snap = if (_healthConnectGranted.value) healthConnectManager.readVitalsSnapshot() else _watchVitals.value
+                serverSyncClient.pushToServer(url, token, snap)
             }
 
             // Prepare next workout (AI if BYOK key present, otherwise instant local)
@@ -871,7 +880,8 @@ class WorkoutViewModel(application: Application) : AndroidViewModel(application)
             return
         }
         viewModelScope.launch {
-            val pushRes = serverSyncClient.pushToServer(url, token)
+            val snap = if (_healthConnectGranted.value) healthConnectManager.readVitalsSnapshot() else _watchVitals.value
+            val pushRes = serverSyncClient.pushToServer(url, token, snap)
             val pullRes = serverSyncClient.pullFromServer(url, token)
             val msg = when {
                 pushRes.isSuccess && pullRes.isSuccess -> "Synced with server (pulled ${pullRes.getOrDefault(0)} items)"
