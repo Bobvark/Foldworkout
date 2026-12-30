@@ -73,6 +73,8 @@ fun SettingsScreen(
     val currentSettings = settings ?: AppSettingsEntity()
     val geminiKey by viewModel.geminiKey.collectAsState()
     val claudeKey by viewModel.claudeKey.collectAsState()
+    val serverUrl by viewModel.serverUrl.collectAsState()
+    val serverToken by viewModel.serverToken.collectAsState()
     val conflicts by viewModel.conflicts.collectAsState()
     val baselines by viewModel.baselines.collectAsState()
     val hcAvailable by viewModel.healthConnectAvailable.collectAsState()
@@ -91,6 +93,9 @@ fun SettingsScreen(
 
     var geminiInput by remember(geminiKey) { mutableStateOf(geminiKey) }
     var claudeInput by remember(claudeKey) { mutableStateOf(claudeKey) }
+    var serverUrlInput by remember(serverUrl) { mutableStateOf(serverUrl) }
+    var serverTokenInput by remember(serverToken) { mutableStateOf(serverToken) }
+    var showServerToken by remember { mutableStateOf(false) }
     var showGemini by remember { mutableStateOf(false) }
     var showClaude by remember { mutableStateOf(false) }
 
@@ -422,6 +427,52 @@ fun SettingsScreen(
         )
         Button(onClick = { viewModel.saveClaudeKey(claudeInput) }) {
             Text("Save Claude Key")
+        }
+
+        HorizontalDivider()
+
+        Text("Companion Web Server", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+        Text(
+            "Self-hosted dashboard for progress trends, conflict pairs, and weight edits.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        OutlinedTextField(
+            value = serverUrlInput,
+            onValueChange = { serverUrlInput = it },
+            label = { Text("Server URL (e.g. http://10.0.0.50:8000)") },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth()
+        )
+        OutlinedTextField(
+            value = serverTokenInput,
+            onValueChange = { serverTokenInput = it },
+            label = { Text("SYNC_API_TOKEN (optional)") },
+            singleLine = true,
+            visualTransformation = if (showServerToken) VisualTransformation.None else PasswordVisualTransformation(),
+            trailingIcon = {
+                IconButton(onClick = { showServerToken = !showServerToken }) {
+                    Icon(if (showServerToken) Icons.Default.VisibilityOff else Icons.Default.Visibility, null)
+                }
+            },
+            modifier = Modifier.fillMaxWidth()
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+            Button(
+                onClick = { viewModel.saveServerConfig(serverUrlInput, serverTokenInput) },
+                modifier = Modifier.weight(1f)
+            ) {
+                Text("Save Server")
+            }
+            OutlinedButton(
+                onClick = {
+                    viewModel.saveServerConfig(serverUrlInput, serverTokenInput)
+                    viewModel.syncWithCompanionServer()
+                },
+                modifier = Modifier.weight(1f)
+            ) {
+                Text("Sync Now")
+            }
         }
 
         HorizontalDivider()

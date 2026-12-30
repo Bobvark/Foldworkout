@@ -11,6 +11,7 @@ import com.foldworkout.app.data.ai.LlmWorkoutService
 import com.foldworkout.app.data.backup.BackupManager
 import com.foldworkout.app.data.backup.BackupReminderWorker
 import com.foldworkout.app.data.health.HealthConnectManager
+import com.foldworkout.app.data.sync.ServerSyncClient
 import com.foldworkout.app.data.local.entity.AppSettingsEntity
 import com.foldworkout.app.data.local.entity.ConflictPairEntity
 import com.foldworkout.app.data.local.entity.ExerciseBaselineEntity
@@ -93,6 +94,7 @@ class WorkoutViewModel(application: Application) : AndroidViewModel(application)
     private val apiKeyStore = ApiKeyStore(application)
     private val llmService = LlmWorkoutService()
     private val healthConnectManager = HealthConnectManager(application)
+    private val serverSyncClient = ServerSyncClient(application, db)
     private var sessionStartInstant: Instant = Instant.now()
 
     private val _session = MutableStateFlow(ActiveSessionState())
@@ -125,6 +127,12 @@ class WorkoutViewModel(application: Application) : AndroidViewModel(application)
 
     private val _claudeKey = MutableStateFlow(apiKeyStore.getClaudeKey())
     val claudeKey: StateFlow<String> = _claudeKey.asStateFlow()
+
+    private val _serverUrl = MutableStateFlow(apiKeyStore.getServerUrl())
+    val serverUrl: StateFlow<String> = _serverUrl.asStateFlow()
+
+    private val _serverToken = MutableStateFlow(apiKeyStore.getServerToken())
+    val serverToken: StateFlow<String> = _serverToken.asStateFlow()
 
     private val _healthConnectAvailable = MutableStateFlow(healthConnectManager.isAvailable())
     val healthConnectAvailable: StateFlow<Boolean> = _healthConnectAvailable.asStateFlow()
@@ -640,11 +648,18 @@ class WorkoutViewModel(application: Application) : AndroidViewModel(application)
                     ExerciseSessionRecord.EXERCISE_TYPE_STRENGTH_TRAINING
                 }
                 healthConnectManager.writeExerciseSession(
-                    title = "FoldWorkout (${state.cardioPlan.machineName})",
+                    title = "4Lifting (${state.cardioPlan.machineName})",
                     startTime = sessionStartInstant,
                     endTime = endInstant,
                     exerciseType = exType
                 )
+            }
+
+            // Auto-push workout & baselines to Companion Web Server if configured
+            val url = apiKeyStore.getServerUrl()
+            val token = apiKeyStore.getServerToken()
+            if (url.isNotBlank()) {
+                serverSyncClient.pushToServer(url, token)
             }
 
             // Prepare next workout (AI if BYOK key present, otherwise instant local)
@@ -838,6 +853,33 @@ class WorkoutViewModel(application: Application) : AndroidViewModel(application)
     fun saveClaudeKey(key: String) {
         apiKeyStore.setClaudeKey(key)
         _claudeKey.value = key.trim()
+    }
+
+    fun saveServerConfig(url: String, token: String) {
+        apiKeyStore.setServerUrl(url)
+        apiKeyStore.setServerToken(token)
+        _serverUrl.value = apiKeyStore.getServerUrl()
+        _serverToken.value = apiKeyStore.getServerToken()
+        _session.value = _session.value.copy(statusMessage = "Saved companion server config")
+    }
+
+    fun syncWithCompanionServer() {
+        val url = _serverUrl.value
+        val token = _serverToken.value
+        if (url.isBlank()) {
+            _session.value = _session.value.copy(statusMessage = "Enter your Companion Server URL first")
+            return
+        }
+        viewModelScope.launch {
+            val pushRes = serverSyncClient.pushToServer(url, token)
+            val pullRes = serverSyncClient.pullFromServer(url, token)
+            val msg = when {
+                pushRes.isSuccess && pullRes.isSuccess -> "Synced with server (pulled ${pullRes.getOrDefault(0)} items)"
+                pushRes.isFailure -> "Server push failed: ${pushRes.exceptionOrNull()?.message}"
+                else -> "Server pull failed: ${pullRes.exceptionOrNull()?.message}"
+            }
+            _session.value = _session.value.copy(statusMessage = msg)
+        }
     }
 
     fun removeConflict(id: Long) {

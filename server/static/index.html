@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>4Lifting • Companion Dashboard</title>
+  <style>
+    :root {
+      --bg: #0b0f19;
+      --surface: #131a2a;
+      --surface2: #1e293b;
+      --primary: #4ade80;
+      --accent: #38bdf8;
+      --danger: #f87171;
+      --warn: #fbbf24;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+    }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); padding: 20px; }
+    .container { max-width: 1120px; margin: 0 auto; }
+    header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 20px; }
+    h1 { margin: 0; font-size: 1.6rem; color: var(--primary); }
+    .token-bar { display: flex; gap: 8px; align-items: center; }
+    input, select, button { background: var(--surface2); color: var(--text); border: 1px solid #334155; border-radius: 8px; padding: 8px 12px; font-size: 0.9rem; }
+    button { cursor: pointer; font-weight: 600; }
+    button.primary { background: var(--primary); color: #052e16; border: none; }
+    button.danger { background: transparent; color: var(--danger); border-color: var(--danger); }
+    .tabs { display: flex; gap: 8px; margin-bottom: 18px; flex-wrap: wrap; }
+    .tab { background: var(--surface); border: 1px solid #334155; padding: 8px 16px; border-radius: 10px; }
+    .tab.active { background: var(--primary); color: #052e16; border-color: var(--primary); }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; margin-bottom: 20px; }
+    .card { background: var(--surface); border-radius: 14px; padding: 16px; border: 1px solid #1e293b; }
+    .stat-val { font-size: 1.7rem; font-weight: 800; margin-top: 4px; }
+    .muted { color: var(--muted); font-size: 0.85rem; }
+    table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+    th, td { text-align: left; padding: 10px 8px; border-bottom: 1px solid #1e293b; font-size: 0.92rem; }
+    th { color: var(--muted); font-weight: 600; }
+    .badge { padding: 3px 8px; border-radius: 6px; font-size: 0.78rem; font-weight: 700; display: inline-block; }
+    .IMPROVING { background: rgba(74,222,128,0.18); color: var(--primary); }
+    .DECLINING { background: rgba(248,113,113,0.18); color: var(--danger); }
+    .STEADY, .NEW { background: rgba(56,189,248,0.18); color: var(--accent); }
+    .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+    .hidden { display: none; }
+    .bar-wrap { display: flex; align-items: flex-end; gap: 12px; height: 120px; padding-top: 12px; }
+    .bar-col { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 4px; height: 100%; justify-content: flex-end; }
+    .bar { width: 100%; max-width: 48px; background: var(--accent); border-radius: 6px 6px 0 0; min-height: 6px; }
+  </style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <div>
+      <h1>4Lifting Companion</h1>
+      <div class="muted">Workout progress, circuit conflict rules, baselines &amp; roast alarms</div>
+    </div>
+    <div class="token-bar">
+      <input id="tokenInput" type="password" placeholder="SYNC_API_TOKEN (if set)" />
+      <button class="primary" onclick="saveTokenAndLoad()">Connect</button>
+    </div>
+  </header>
+
+  <div class="tabs">
+    <button class="tab active" onclick="showTab('progress', this)">Progress &amp; Trends</button>
+    <button class="tab" onclick="showTab('conflicts', this)">Can't Pair Rules</button>
+    <button class="tab" onclick="showTab('exercises', this)">Exercises &amp; Weights</button>
+    <button class="tab" onclick="showTab('alarms', this)">Roast Alarms</button>
+  </div>
+
+  <!-- PROGRESS TAB -->
+  <section id="tab-progress">
+    <div class="grid">
+      <div class="card"><div class="muted">Workout Days</div><div class="stat-val" id="statDays">0</div></div>
+      <div class="card"><div class="muted">Logged Sets</div><div class="stat-val" id="statSets">0</div></div>
+      <div class="card"><div class="muted">Total Volume</div><div class="stat-val" id="statVol">0 lb</div></div>
+      <div class="card"><div class="muted">Cardio Target</div><div class="stat-val" id="statCardio">10:00</div></div>
+      <div class="card"><div class="muted">Lifts Improving / Declining</div><div class="stat-val" id="statTrend">0 / 0</div></div>
+    </div>
+
+    <div class="card" style="margin-bottom: 16px;">
+      <strong>Monthly Volume Trend</strong>
+      <div id="volumeChart" class="bar-wrap"></div>
+    </div>
+
+    <div class="card">
+      <strong>Per-Lift Progress (Getting Better or Worse)</strong>
+      <table>
+        <thead><tr><th>Exercise</th><th>Status</th><th>Latest</th><th>Change</th><th>Sessions</th></tr></thead>
+        <tbody id="progressBody"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- CONFLICTS TAB -->
+  <section id="tab-conflicts" class="hidden">
+    <div class="card" style="margin-bottom: 16px;">
+      <strong>Add "Can't Pair" Conflict</strong>
+      <p class="muted">Exercises in a conflict pair will never be placed in the same circuit.</p>
+      <div class="row">
+        <select id="conflictA"></select>
+        <span>↔</span>
+        <select id="conflictB"></select>
+        <button class="primary" onclick="addConflict()">Add Conflict Pair</button>
+      </div>
+    </div>
+    <div class="card">
+      <strong>Active Conflict Pairs</strong>
+      <table>
+        <thead><tr><th>Exercise A</th><th>Exercise B</th><th>Action</th></tr></thead>
+        <tbody id="conflictsBody"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- EXERCISES TAB -->
+  <section id="tab-exercises" class="hidden">
+    <div class="card">
+      <div class="row" style="justify-content: space-between; margin-bottom: 10px;">
+        <strong>Exercise Baselines &amp; Exclusions</strong>
+        <input id="exSearch" placeholder="Filter exercises..." oninput="renderExercises()" />
+      </div>
+      <table>
+        <thead><tr><th>Exercise</th><th>Muscle / Equip</th><th>Weight (lb)</th><th>Reps</th><th>Status</th><th>Actions</th></tr></thead>
+        <tbody id="exercisesBody"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- ALARMS TAB -->
+  <section id="tab-alarms" class="hidden">
+    <div class="card" style="margin-bottom: 16px;">
+      <strong>Add Workout Roast Alarm</strong>
+      <div class="row" style="margin-top: 10px;">
+        <input id="alarmHour" type="number" min="0" max="23" value="6" style="width:80px" /> :
+        <input id="alarmMinute" type="number" min="0" max="59" value="0" style="width:80px" />
+        <input id="alarmDays" value="1,2,3,4,5" placeholder="1=Mon..7=Sun" style="width:140px" />
+        <input id="alarmLabel" value="Morning Lift" placeholder="Label" />
+        <button class="primary" onclick="addAlarm()">Add Alarm</button>
+      </div>
+    </div>
+    <div class="card">
+      <strong>Configured Alarms</strong>
+      <table>
+        <thead><tr><th>Time</th><th>Label</th><th>Days</th><th>Action</th></tr></thead>
+        <tbody id="alarmsBody"></tbody>
+      </table>
+    </div>
+  </section>
+</div>
+
+<script>
+let DATA = { summary: {}, progress: [], baselines: [], conflicts: [], alarms: [] };
+document.getElementById('tokenInput').value = localStorage.getItem('4lifting_token') || '';
+
+function headers() {
+  const t = localStorage.getItem('4lifting_token') || '';
+  const h = { 'Content-Type': 'application/json' };
+  if (t) h['Authorization'] = 'Bearer ' + t;
+  return h;
+}
+
+function saveTokenAndLoad() {
+  localStorage.setItem('4lifting_token', document.getElementById('tokenInput').value.trim());
+  loadDashboard();
+}
+
+function showTab(name, btn) {
+  document.querySelectorAll('section').forEach(s => s.classList.add('hidden'));
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.getElementById('tab-' + name).classList.remove('hidden');
+  btn.classList.add('active');
+}
+
+async function loadDashboard() {
+  const res = await fetch('/api/dashboard', { headers: headers() });
+  if (!res.ok) {
+    alert('Auth failed or server error (' + res.status + '). Check SYNC_API_TOKEN.');
+    return;
+  }
+  DATA = await res.json();
+  renderSummary();
+  renderConflicts();
+  renderExercises();
+  renderAlarms();
+}
+
+function renderSummary() {
+  const s = DATA.summary;
+  document.getElementById('statDays').textContent = s.totalWorkoutDays || 0;
+  document.getElementById('statSets').textContent = s.totalLoggedSets || 0;
+  document.getElementById('statVol').textContent = (s.totalVolumeLbs || 0).toLocaleString() + ' lb';
+  const cSec = s.cardioTargetSeconds || 600;
+  document.getElementById('statCardio').textContent = Math.floor(cSec/60) + ':' + String(cSec%60).padStart(2,'0');
+  document.getElementById('statTrend').textContent = `${s.improvingCount || 0} ↑ / ${s.decliningCount || 0} ↓`;
+
+  const chart = document.getElementById('volumeChart');
+  const mv = s.monthlyVolume || [];
+  const maxV = Math.max(1, ...mv.map(x => x.volume));
+  chart.innerHTML = mv.length ? mv.map(m => {
+    const pct = Math.max(8, Math.round((m.volume / maxV) * 100));
+    return `<div class="bar-col"><div class="muted">${m.volume.toLocaleString()}</div><div class="bar" style="height:${pct}%"></div><div class="muted">${m.month}</div></div>`;
+  }).join('') : '<div class="muted">Complete a workout and sync to see monthly volume trends.</div>';
+
+  document.getElementById('progressBody').innerHTML = DATA.progress.map(p => {
+    const chg = (p.deltaLbs ? (p.deltaLbs > 0 ? `+${p.deltaLbs}` : p.deltaLbs) + ' lb ' : '') +
+                (p.deltaReps ? (p.deltaReps > 0 ? `+${p.deltaReps}` : p.deltaReps) + ' reps' : '');
+    return `<tr>
+      <td><strong>${p.exerciseName}</strong><div class="muted">${p.latestDate}</div></td>
+      <td><span class="badge ${p.status}">${p.status}</span></td>
+      <td>${p.latestWeightLbs > 0 ? p.latestWeightLbs + ' lb' : 'BW'} × ${p.latestReps}</td>
+      <td>${chg || '—'}</td>
+      <td>${p.sessions}</td>
+    </tr>`;
+  }).join('');
+}
+
+function renderConflicts() {
+  const opts = DATA.baselines.map(b => `<option value="${b.exerciseName}">${b.exerciseName}</option>`).join('');
+  document.getElementById('conflictA').innerHTML = opts;
+  document.getElementById('conflictB').innerHTML = opts;
+  document.getElementById('conflictsBody').innerHTML = DATA.conflicts.map(c =>
+    `<tr><td>${c.exerciseA}</td><td>${c.exerciseB}</td><td><button class="danger" onclick="delConflict(${c.id})">Remove</button></td></tr>`
+  ).join('');
+}
+
+function renderExercises() {
+  const q = (document.getElementById('exSearch').value || '').toLowerCase();
+  const todayEpoch = Math.floor(Date.now() / 86400000);
+  const rows = DATA.baselines.filter(b => !q || b.exerciseName.toLowerCase().includes(q));
+  document.getElementById('exercisesBody').innerHTML = rows.map(b => {
+    const skipped = b.skipUntilEpochDay && b.skipUntilEpochDay > todayEpoch;
+    const status = b.isBlacklisted ? 'Blacklisted' : (skipped ? 'Postponed' : 'Active');
+    return `<tr>
+      <td><strong>${b.exerciseName}</strong></td>
+      <td class="muted">${b.muscleGroup} • ${b.equipment}</td>
+      <td><input type="number" step="2.5" value="${b.lastWeightLbs}" style="width:85px" onchange="patchEx('${b.exerciseName.replace(/'/g,"\\'")}', {lastWeightLbs: parseFloat(this.value)})" /></td>
+      <td><input type="number" value="${b.targetReps}" style="width:70px" onchange="patchEx('${b.exerciseName.replace(/'/g,"\\'")}', {targetReps: parseInt(this.value)})" /></td>
+      <td>${status}</td>
+      <td class="row">
+        <button onclick="patchEx('${b.exerciseName.replace(/'/g,"\\'")}', {isBlacklisted: ${!b.isBlacklisted}})">${b.isBlacklisted ? 'Restore' : "Don't Have"}</button>
+        <button onclick="patchEx('${b.exerciseName.replace(/'/g,"\\'")}', ${skipped ? '{clearSkip:true}' : `{skipUntilEpochDay: ${todayEpoch + 28}}`})">${skipped ? 'Clear Postpone' : 'Postpone 4w'}</button>
+      </td>
+    </tr>`;
+  }).join('');
+}
+
+function renderAlarms() {
+  document.getElementById('alarmsBody').innerHTML = DATA.alarms.map(a =>
+    `<tr><td>${String(a.hour).padStart(2,'0')}:${String(a.minute).padStart(2,'0')}</td><td>${a.label}</td><td>${a.daysCsv}</td><td><button class="danger" onclick="delAlarm(${a.id})">Delete</button></td></tr>`
+  ).join('');
+}
+
+async function addConflict() {
+  const a = document.getElementById('conflictA').value;
+  const b = document.getElementById('conflictB').value;
+  await fetch('/api/rules/conflicts', { method: 'POST', headers: headers(), body: JSON.stringify({ exerciseA: a, exerciseB: b }) });
+  loadDashboard();
+}
+
+async function delConflict(id) {
+  await fetch('/api/rules/conflicts/' + id, { method: 'DELETE', headers: headers() });
+  loadDashboard();
+}
+
+async function patchEx(name, body) {
+  await fetch('/api/baselines/' + encodeURIComponent(name), { method: 'PATCH', headers: headers(), body: JSON.stringify(body) });
+  loadDashboard();
+}
+
+async function addAlarm() {
+  await fetch('/api/alarms', {
+    method: 'POST',
+    headers: headers(),
+    body: JSON.stringify({
+      hour: parseInt(document.getElementById('alarmHour').value),
+      minute: parseInt(document.getElementById('alarmMinute').value),
+      daysCsv: document.getElementById('alarmDays').value,
+      label: document.getElementById('alarmLabel').value,
+      enabled: true
+    })
+  });
+  loadDashboard();
+}
+
+async function delAlarm(id) {
+  await fetch('/api/alarms/' + id, { method: 'DELETE', headers: headers() });
+  loadDashboard();
+}
+
+loadDashboard();
+</script>
+</body>
+</html>

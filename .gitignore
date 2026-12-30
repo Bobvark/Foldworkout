@@ -5,8 +5,16 @@
 .DS_Store
 /build
 /app/build
+/wear/build
+build/
 /captures
 .externalNativeBuild
 .cxx
 *.jks
 *.keystore
+.env
+server/data/
+server/__pycache__/
+*.db
+*.sqlite
+

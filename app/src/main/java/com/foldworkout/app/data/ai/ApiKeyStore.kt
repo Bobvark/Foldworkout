@@ -28,8 +28,20 @@ class ApiKeyStore(context: Context) {
         prefs.edit().putString(KEY_CLAUDE, key.trim()).apply()
     }
 
+    fun getServerUrl(): String = prefs.getString(KEY_SERVER_URL, "").orEmpty()
+    fun setServerUrl(url: String) {
+        prefs.edit().putString(KEY_SERVER_URL, url.trim().trimEnd('/')).apply()
+    }
+
+    fun getServerToken(): String = prefs.getString(KEY_SERVER_TOKEN, "").orEmpty()
+    fun setServerToken(token: String) {
+        prefs.edit().putString(KEY_SERVER_TOKEN, token.trim()).apply()
+    }
+
     companion object {
         private const val KEY_GEMINI = "gemini_api_key"
         private const val KEY_CLAUDE = "claude_api_key"
+        private const val KEY_SERVER_URL = "companion_server_url"
+        private const val KEY_SERVER_TOKEN = "companion_server_token"
     }
 }

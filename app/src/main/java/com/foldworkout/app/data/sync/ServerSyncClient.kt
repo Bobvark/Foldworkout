@@ -1,0 +1,191 @@
+package com.foldworkout.app.data.sync
+
+import com.foldworkout.app.data.local.AppDatabase
+import com.foldworkout.app.data.local.entity.ConflictPairEntity
+import com.foldworkout.app.data.local.entity.ExerciseBaselineEntity
+import com.foldworkout.app.data.local.entity.WorkoutAlarmEntity
+import com.foldworkout.app.service.WorkoutAlarmScheduler
+import android.content.Context
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+import java.util.concurrent.TimeUnit
+
+@Serializable
+data class SyncBaselineDto(
+    val exerciseName: String,
+    val muscleGroup: String,
+    val equipment: String,
+    val lastWeightLbs: Double,
+    val maxWeightLbs: Double,
+    val targetReps: Int,
+    val averageReps: Int,
+    val isBodyweight: Boolean = false,
+    val isTimeBased: Boolean = false,
+    val defaultDurationSec: Int = 0,
+    val isBlacklisted: Boolean = false,
+    val skipUntilEpochDay: Long? = null,
+    val lastPerformedDate: String? = null
+)
+
+@Serializable
+data class SyncLogDto(
+    val date: String,
+    val exerciseName: String,
+    val reps: Int,
+    val weightLbs: Double,
+    val durationSeconds: Int = 0,
+    val circuitLabel: String = "",
+    val roundNumber: Int = 0
+)
+
+@Serializable
+data class SyncConflictDto(
+    val exerciseA: String,
+    val exerciseB: String
+)
+
+@Serializable
+data class SyncAlarmDto(
+    val hour: Int,
+    val minute: Int,
+    val daysCsv: String,
+    val label: String,
+    val enabled: Boolean
+)
+
+@Serializable
+data class SyncPushPayload(
+    val baselines: List<SyncBaselineDto>,
+    val logs: List<SyncLogDto>,
+    val conflicts: List<SyncConflictDto>,
+    val alarms: List<SyncAlarmDto>,
+    val cardioTargetSeconds: Int
+)
+
+@Serializable
+data class SyncPullResponse(
+    val baselines: List<SyncBaselineDto> = emptyList(),
+    val conflicts: List<SyncConflictDto> = emptyList(),
+    val alarms: List<SyncAlarmDto> = emptyList()
+)
+
+class ServerSyncClient(
+    private val context: Context,
+    private val db: AppDatabase
+) {
+    private val client = OkHttpClient.Builder()
+        .connectTimeout(15, TimeUnit.SECONDS)
+        .readTimeout(25, TimeUnit.SECONDS)
+        .build()
+
+    private val json = Json { ignoreUnknownKeys = true }
+
+    suspend fun pushToServer(serverUrl: String, token: String): Result<Unit> = withContext(Dispatchers.IO) {
+        runCatching {
+            require(serverUrl.isNotBlank()) { "Server URL is blank" }
+            val baselines = db.exerciseBaselineDao().getAll().map {
+                SyncBaselineDto(
+                    exerciseName = it.exerciseName,
+                    muscleGroup = it.muscleGroup,
+                    equipment = it.equipment,
+                    lastWeightLbs = it.lastWeightLbs,
+                    maxWeightLbs = it.maxWeightLbs,
+                    targetReps = it.targetReps,
+                    averageReps = it.averageReps,
+                    isBodyweight = it.isBodyweight,
+                    isTimeBased = it.isTimeBased,
+                    defaultDurationSec = it.defaultDurationSec,
+                    isBlacklisted = it.isBlacklisted,
+                    skipUntilEpochDay = it.skipUntilEpochDay,
+                    lastPerformedDate = it.lastPerformedDate
+                )
+            }
+            val logs = db.workoutLogDao().getAll().take(500).map {
+                SyncLogDto(
+                    date = it.date,
+                    exerciseName = it.exerciseName,
+                    reps = it.reps,
+                    weightLbs = it.weightLbs,
+                    durationSeconds = it.durationSeconds,
+                    circuitLabel = it.circuitLabel,
+                    roundNumber = it.roundNumber
+                )
+            }
+            val conflicts = db.conflictDao().getAll().map {
+                SyncConflictDto(it.exerciseA, it.exerciseB)
+            }
+            val alarms = db.workoutAlarmDao().getAllEnabled().map {
+                SyncAlarmDto(it.hour, it.minute, it.daysCsv, it.label, it.enabled)
+            }
+            val cardioSec = db.appSettingsDao().get()?.cardioTargetSeconds ?: 600
+
+            val body = json.encodeToString(
+                SyncPushPayload.serializer(),
+                SyncPushPayload(baselines, logs, conflicts, alarms, cardioSec)
+            )
+            val builder = Request.Builder()
+                .url("${serverUrl.trimEnd('/')}/api/sync/workout")
+                .post(body.toRequestBody("application/json".toMediaType()))
+            if (token.isNotBlank()) {
+                builder.addHeader("Authorization", "Bearer $token")
+            }
+            client.newCall(builder.build()).execute().use { resp ->
+                if (!resp.isSuccessful) error("Server push failed: HTTP ${resp.code}")
+            }
+        }
+    }
+
+    suspend fun pullFromServer(serverUrl: String, token: String): Result<Int> = withContext(Dispatchers.IO) {
+        runCatching {
+            require(serverUrl.isNotBlank()) { "Server URL is blank" }
+            val builder = Request.Builder()
+                .url("${serverUrl.trimEnd('/')}/api/sync/pull")
+                .get()
+            if (token.isNotBlank()) {
+                builder.addHeader("Authorization", "Bearer $token")
+            }
+            val pulled = client.newCall(builder.build()).execute().use { resp ->
+                val str = resp.body?.string().orEmpty()
+                if (!resp.isSuccessful) error("Server pull failed: HTTP ${resp.code}")
+                json.decodeFromString(SyncPullResponse.serializer(), str)
+            }
+
+            if (pulled.baselines.isNotEmpty()) {
+                db.exerciseBaselineDao().upsertAll(
+                    pulled.baselines.map {
+                        ExerciseBaselineEntity(
+                            exerciseName = it.exerciseName,
+                            muscleGroup = it.muscleGroup,
+                            equipment = it.equipment,
+                            lastWeightLbs = it.lastWeightLbs,
+                            maxWeightLbs = it.maxWeightLbs,
+                            targetReps = it.targetReps,
+                            averageReps = it.averageReps,
+                            isBodyweight = it.isBodyweight,
+                            isTimeBased = it.isTimeBased,
+                            defaultDurationSec = it.defaultDurationSec,
+                            isBlacklisted = it.isBlacklisted,
+                            skipUntilEpochDay = it.skipUntilEpochDay,
+                            lastPerformedDate = it.lastPerformedDate
+                        )
+                    }
+                )
+            }
+
+            db.conflictDao().deleteAll()
+            if (pulled.conflicts.isNotEmpty()) {
+                db.conflictDao().insertAll(
+                    pulled.conflicts.map { ConflictPairEntity.normalized(it.exerciseA, it.exerciseB) }
+                )
+            }
+
+            pulled.baselines.size + pulled.conflicts.size
+        }
+    }
+}

@@ -1,9 +1,0 @@
-date,exercise_name,Reps,weight_kg" in txt:
-                    idx = txt.index("date,exercise_name,Reps,weight_kg")
-                    csv_text = txt[idx:].strip()
-                else:
-                    csv_text = "date,exercise_name,Reps,weight_kg,duration_seconds,distance_meters,Incline,Resistance,isWarmup\n" + txt[txt.index("2026-09-27,Thruster,10"):].strip()
-                with open(out_csv, "w", encoding="utf-8", newline="\n") as out:
-                    out.write(csv_text + "\n")
-                print(f"Wrote {len(csv_text.splitlines())} CSV lines to {out_csv}")
-                break
