@@ -36,7 +36,16 @@ object WearWorkoutStore {
     private val _state = MutableStateFlow(WearWorkoutState())
     val state: StateFlow<WearWorkoutState> = _state.asStateFlow()
 
+    @Volatile
+    var lastPhoneContactAtMs: Long = System.currentTimeMillis()
+        private set
+
+    fun markActive() {
+        lastPhoneContactAtMs = System.currentTimeMillis()
+    }
+
     fun updateFromDataMap(map: com.google.android.gms.wearable.DataMap) {
+        lastPhoneContactAtMs = System.currentTimeMillis()
         _state.value = WearWorkoutState(
             exerciseName = map.getString("exerciseName") ?: "Workout",
             roundLabel = map.getString("roundLabel") ?: "",

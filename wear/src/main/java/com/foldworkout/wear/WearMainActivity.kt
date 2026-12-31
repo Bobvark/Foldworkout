@@ -37,32 +37,60 @@ import androidx.wear.compose.material.MaterialTheme
 import androidx.wear.compose.material.Scaffold
 import androidx.wear.compose.material.Text
 import androidx.wear.compose.material.TimeText
+import kotlinx.coroutines.delay
 import java.util.Locale
 
 class WearMainActivity : ComponentActivity() {
+    companion object {
+        private const val PHONE_IDLE_TIMEOUT_MS = 20L * 60L * 1000L
+        private const val HEARTBEAT_INTERVAL_MS = 60L * 1000L
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        WearWorkoutStore.markActive()
         setContent {
             MaterialTheme {
-                WearWorkoutScreen()
+                WearWorkoutScreen(
+                    onPhoneTimeout = {
+                        window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                        finishAndRemoveTask()
+                    }
+                )
             }
         }
     }
 
     override fun onResume() {
         super.onResume()
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        WearWorkoutStore.markActive()
         WearActionSender.pullLatestState(this)
+    }
+
+    override fun onDestroy() {
+        window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        super.onDestroy()
     }
 }
 
 @Composable
-private fun WearWorkoutScreen() {
+private fun WearWorkoutScreen(onPhoneTimeout: () -> Unit) {
     val context = LocalContext.current
     val state by WearWorkoutStore.state.collectAsState()
 
     LaunchedEffect(Unit) {
         WearActionSender.pullLatestState(context)
+        while (true) {
+            delay(60_000L)
+            WearActionSender.sendAction(context, "REQUEST_SYNC")
+            val idleMs = System.currentTimeMillis() - WearWorkoutStore.lastPhoneContactAtMs
+            if (idleMs >= 20L * 60L * 1000L) {
+                onPhoneTimeout()
+                break
+            }
+        }
     }
 
     val isCardio = state.cardioIsActive || state.stage == "CARDIO_READY" || state.stage == "CARDIO_ACTIVE"
