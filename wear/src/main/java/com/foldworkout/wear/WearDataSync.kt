@@ -36,12 +36,20 @@ object WearWorkoutStore {
     private val _state = MutableStateFlow(WearWorkoutState())
     val state: StateFlow<WearWorkoutState> = _state.asStateFlow()
 
+    private val _shouldClose = MutableStateFlow(false)
+    val shouldClose: StateFlow<Boolean> = _shouldClose.asStateFlow()
+
     @Volatile
     var lastPhoneContactAtMs: Long = System.currentTimeMillis()
         private set
 
     fun markActive() {
         lastPhoneContactAtMs = System.currentTimeMillis()
+        _shouldClose.value = false
+    }
+
+    fun requestClose() {
+        _shouldClose.value = true
     }
 
     fun updateFromDataMap(map: com.google.android.gms.wearable.DataMap) {
@@ -102,11 +110,17 @@ object WearActionSender {
 
 class WearDataListenerService : WearableListenerService() {
     override fun onMessageReceived(messageEvent: MessageEvent) {
-        if (messageEvent.path == "/workout/open_watch") {
-            val launchIntent = Intent(this, WearMainActivity::class.java).apply {
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+        when (messageEvent.path) {
+            "/workout/open_watch" -> {
+                WearWorkoutStore.markActive()
+                val launchIntent = Intent(this, WearMainActivity::class.java).apply {
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                }
+                startActivity(launchIntent)
             }
-            startActivity(launchIntent)
+            "/workout/close_watch" -> {
+                WearWorkoutStore.requestClose()
+            }
         }
     }
 

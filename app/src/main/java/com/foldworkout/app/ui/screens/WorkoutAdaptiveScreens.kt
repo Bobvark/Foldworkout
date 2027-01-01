@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
@@ -76,6 +77,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -83,6 +85,7 @@ import com.foldworkout.app.data.local.entity.ExerciseBaselineEntity
 import com.foldworkout.app.domain.model.CardioInterval
 import com.foldworkout.app.domain.model.CardioPhase
 import com.foldworkout.app.domain.model.CircuitExercisePlan
+import com.foldworkout.app.domain.model.WorkoutIntensity
 import com.foldworkout.app.service.CardioTimerState
 import com.foldworkout.app.service.HoldTimerAudioHelper
 import com.foldworkout.app.ui.components.BlacklistDialog
@@ -202,6 +205,12 @@ fun WorkoutAdaptiveRoot(
                     onTogglePause = { viewModel.toggleCardioPause() },
                     onNext = { viewModel.nextCardioInterval() },
                     onSkipCardio = { viewModel.skipCardioAndFinish() }
+                )
+            }
+
+            session.stage == WorkoutStage.INTENSITY_PICKER -> {
+                IntensityPickerScreen(
+                    onSelect = { viewModel.generateWorkoutForIntensity(it) }
                 )
             }
 
@@ -1452,40 +1461,89 @@ private fun WorkoutFinishedScreen(
             )
             if (session.isGeneratingNextWorkout) {
                 CircularProgressIndicator()
-                Text("Generating next session...")
+                Text("Uploading stats...")
             } else {
                 Text(
-                    text = session.statusMessage ?: "Next workout is pre-loaded and ready.",
+                    text = session.statusMessage ?: "Workout saved, stats uploaded & watch closed.",
                     style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center
                 )
-                if (session.nextWorkoutSetupItems.isNotEmpty()) {
-                    Surface(
-                        shape = RoundedCornerShape(14.dp),
-                        color = MaterialTheme.colorScheme.surfaceVariant,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(14.dp),
-                            verticalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            Text(
-                                text = "Weights to Set Up Next Session",
-                                style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.primary
-                            )
-                            session.nextWorkoutSetupItems.forEach { item ->
-                                Text(
-                                    text = "• $item",
-                                    style = MaterialTheme.typography.bodyMedium
-                                )
-                            }
-                        }
-                    }
-                }
                 Button(onClick = onStartNext) {
-                    Text("Load Next Session")
+                    Text("Start Another Workout")
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun IntensityPickerScreen(
+    onSelect: (WorkoutIntensity) -> Unit
+) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(20.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Column(
+            modifier = Modifier.widthIn(max = 520.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Text(
+                text = "How are you feeling today?",
+                style = MaterialTheme.typography.headlineSmall,
+                fontWeight = FontWeight.Bold,
+                textAlign = TextAlign.Center
+            )
+            Text(
+                text = "Pick today's workout intensity before we build your circuits:",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center
+            )
+            WorkoutIntensity.entries.forEach { level ->
+                val accent = when (level) {
+                    WorkoutIntensity.EASY -> Color(0xFF38BDF8)
+                    WorkoutIntensity.MEDIUM -> Color(0xFF4ADE80)
+                    WorkoutIntensity.HARD -> Color(0xFFF97316)
+                }
+                Surface(
+                    onClick = { onSelect(level) },
+                    shape = RoundedCornerShape(16.dp),
+                    color = MaterialTheme.colorScheme.surfaceVariant,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(18.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = level.title,
+                                style = MaterialTheme.typography.titleLarge,
+                                fontWeight = FontWeight.Bold,
+                                color = accent
+                            )
+                            Spacer(Modifier.height(4.dp))
+                            Text(
+                                text = level.subtitle,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Icon(
+                            imageVector = Icons.Default.PlayArrow,
+                            contentDescription = "Start ${level.title}",
+                            tint = accent,
+                            modifier = Modifier.size(32.dp)
+                        )
+                    }
                 }
             }
         }

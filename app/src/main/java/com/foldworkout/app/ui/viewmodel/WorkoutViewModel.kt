@@ -29,6 +29,7 @@ import com.foldworkout.app.domain.logic.RoastGenerator
 import com.foldworkout.app.domain.logic.WorkoutGenerator
 import com.foldworkout.app.domain.model.CardioPlan
 import com.foldworkout.app.domain.model.CircuitExercisePlan
+import com.foldworkout.app.domain.model.WorkoutIntensity
 import com.foldworkout.app.domain.model.ExerciseMediaEntry
 import com.foldworkout.app.service.CardioTimerService
 import com.foldworkout.app.service.CardioTimerState
@@ -53,6 +54,7 @@ import java.time.Instant
 import java.time.LocalDate
 
 enum class WorkoutStage {
+    INTENSITY_PICKER,
     STRENGTH,
     CARDIO_READY,
     CARDIO_ACTIVE,
@@ -263,7 +265,99 @@ class WorkoutViewModel(application: Application) : AndroidViewModel(application)
                 return
             }
         }
-        regenerateLocalSession()
+        _session.value = ActiveSessionState(
+            isLoading = false,
+            stage = WorkoutStage.INTENSITY_PICKER
+        )
+    }
+
+    fun generateWorkoutForIntensity(intensity: WorkoutIntensity) {
+        viewModelScope.launch {
+            _session.value = _session.value.copy(
+                isLoading = true,
+                statusMessage = "Building ${intensity.title} workout..."
+            )
+            sessionStartInstant = Instant.now()
+            val appSettings = db.appSettingsDao().get() ?: AppSettingsEntity()
+            val baseCardioSec = appSettings.cardioTargetSeconds
+            val adjustedCardioSec = when (intensity) {
+                WorkoutIntensity.EASY -> (baseCardioSec * 0.75).toInt().coerceAtLeast(300)
+                WorkoutIntensity.MEDIUM -> baseCardioSec
+                WorkoutIntensity.HARD -> (baseCardioSec * 1.15).toInt().coerceAtMost(1800)
+            }
+
+            val provider = appSettings.aiProvider
+            val key = if (provider.equals("CLAUDE", ignoreCase = true)) {
+                apiKeyStore.getClaudeKey()
+            } else {
+                apiKeyStore.getGeminiKey()
+            }
+
+            val sinceDate = LocalDate.now().minusDays(14).toString()
+            val twoWeekLogs = db.workoutLogDao().getLogsSince(sinceDate)
+            val allBaselines = db.exerciseBaselineDao().getAll()
+            val allConflicts = db.conflictDao().getAll()
+
+            val aiResult = if (key.isNotBlank()) {
+                llmService.generateNextWorkout(
+                    provider = provider,
+                    apiKey = key,
+                    recentLogs = twoWeekLogs,
+                    baselines = allBaselines,
+                    conflicts = allConflicts,
+                    targetCardioSeconds = adjustedCardioSec,
+                    intensity = intensity
+                )
+            } else {
+                Result.failure(IllegalStateException("No API key"))
+            }
+
+            if (aiResult.isSuccess) {
+                val next = aiResult.getOrThrow()
+                val normA = next.circuitA.map { normalizeTimed(it) }
+                val normB = next.circuitB.map { normalizeTimed(it) }
+                persistPlannedWorkout(normA, normB, next.cardio, "AI_${provider}_${intensity.name}")
+                CardioTimerStateHolder.reset()
+                _session.value = ActiveSessionState(
+                    isLoading = false,
+                    circuitA = normA,
+                    circuitB = normB,
+                    cardioPlan = next.cardio,
+                    stage = WorkoutStage.STRENGTH,
+                    planSource = "AI_${provider}_${intensity.name}",
+                    statusMessage = "${intensity.title} workout ready!"
+                )
+            } else {
+                val todayEpoch = LocalDate.now().toEpochDay()
+                val available = db.exerciseBaselineDao().getAvailableStrengthExercises(todayEpoch)
+                val lastDoneMap = buildRealLastDoneMap(includeCurrentSession = true)
+                val recentMuscles = twoWeekLogs
+                    .filter { it.date == twoWeekLogs.maxOfOrNull { l -> l.date } && (it.circuitLabel == "A" || it.circuitLabel == "B") }
+                    .mapNotNull { log -> allBaselines.firstOrNull { it.exerciseName == log.exerciseName }?.muscleGroup }
+                    .toSet()
+                val (a, b) = WorkoutGenerator.generateCircuits(
+                    available = available,
+                    conflicts = allConflicts,
+                    recentlyWorkedMuscles = recentMuscles,
+                    lastPerformedDateByExercise = lastDoneMap,
+                    mediaFilter = { mediaRepo.hasMedia(it) },
+                    intensity = intensity
+                )
+                val cardio = CardioGenerator.generateRandomPlan(targetDurationSeconds = adjustedCardioSec)
+                persistPlannedWorkout(a, b, cardio, "LOCAL_${intensity.name}")
+                CardioTimerStateHolder.reset()
+                _session.value = ActiveSessionState(
+                    isLoading = false,
+                    circuitA = a,
+                    circuitB = b,
+                    cardioPlan = cardio,
+                    stage = WorkoutStage.STRENGTH,
+                    planSource = "LOCAL_${intensity.name}",
+                    statusMessage = "${intensity.title} workout ready!"
+                )
+            }
+            PhoneWearSyncManager.pushState(getApplication(), _session.value)
+        }
     }
 
     private fun normalizeTimed(plan: CircuitExercisePlan): CircuitExercisePlan {
@@ -668,86 +762,38 @@ class WorkoutViewModel(application: Application) : AndroidViewModel(application)
             // Auto-push workout, baselines & watch vitals to Companion Web Server if configured
             val url = apiKeyStore.getServerUrl()
             val token = apiKeyStore.getServerToken()
+            var uploadMsg = "Workout saved!"
             if (url.isNotBlank()) {
                 val snap = if (_healthConnectGranted.value) healthConnectManager.readVitalsSnapshot() else _watchVitals.value
-                serverSyncClient.pushToServer(url, token, snap)
-            }
-
-            // Prepare next workout (AI if BYOK key present, otherwise instant local)
-            val appSettings = db.appSettingsDao().get() ?: AppSettingsEntity()
-            val provider = appSettings.aiProvider
-            val key = if (provider.equals("CLAUDE", ignoreCase = true)) {
-                apiKeyStore.getClaudeKey()
-            } else {
-                apiKeyStore.getGeminiKey()
-            }
-
-            val sinceDate = LocalDate.now().minusDays(14).toString()
-            val twoWeekLogs = db.workoutLogDao().getLogsSince(sinceDate)
-            val allBaselines = db.exerciseBaselineDao().getAll()
-            val allConflicts = db.conflictDao().getAll()
-
-            val aiResult = if (key.isNotBlank()) {
-                llmService.generateNextWorkout(
-                    provider = provider,
-                    apiKey = key,
-                    recentLogs = twoWeekLogs,
-                    baselines = allBaselines,
-                    conflicts = allConflicts,
-                    targetCardioSeconds = nextCardioTarget
-                )
-            } else {
-                Result.failure(IllegalStateException("No API key configured"))
-            }
-
-            if (aiResult.isSuccess) {
-                val next = aiResult.getOrThrow()
-                persistPlannedWorkout(
-                    circuitA = next.circuitA,
-                    circuitB = next.circuitB,
-                    cardio = next.cardio,
-                    source = "AI_$provider"
-                )
-                _session.value = _session.value.copy(
-                    isGeneratingNextWorkout = false,
-                    nextWorkoutSetupItems = buildSetupChecklist(next.circuitA + next.circuitB),
-                    statusMessage = "Next workout generated by $provider and saved!"
-                )
-            } else {
-                val todayEpoch = LocalDate.now().toEpochDay()
-                val available = db.exerciseBaselineDao().getAvailableStrengthExercises(todayEpoch)
-                val workedTodayMuscles = (state.circuitA + state.circuitB)
-                    .map { it.muscleGroup }
-                    .toSet()
-                val lastDoneMap = buildRealLastDoneMap(includeCurrentSession = true)
-                val (nextA, nextB) = WorkoutGenerator.generateCircuits(
-                    available = available,
-                    conflicts = allConflicts,
-                    recentlyWorkedMuscles = workedTodayMuscles,
-                    lastPerformedDateByExercise = lastDoneMap,
-                    mediaFilter = { mediaRepo.hasMedia(it) }
-                )
-                val nextCardio = CardioGenerator.generateRandomPlan(targetDurationSeconds = nextCardioTarget)
-                persistPlannedWorkout(nextA, nextB, nextCardio, "LOCAL")
-                val msg = if (key.isNotBlank()) {
-                    val reason = aiResult.exceptionOrNull()?.message?.take(80) ?: "Unavailable"
-                    "AI busy ($reason) — next workout generated locally!"
+                val pushRes = serverSyncClient.pushToServer(url, token, snap)
+                uploadMsg = if (pushRes.isSuccess) {
+                    "Stats uploaded to server & watch closed."
                 } else {
-                    "Next workout pre-generated locally for tomorrow!"
+                    "Saved locally (server upload failed: ${pushRes.exceptionOrNull()?.message})."
                 }
-                _session.value = _session.value.copy(
-                    isGeneratingNextWorkout = false,
-                    nextWorkoutSetupItems = buildSetupChecklist(nextA + nextB),
-                    statusMessage = msg
-                )
+            } else {
+                uploadMsg = "Workout saved & watch closed."
             }
+
+            // Close watch app and clear current planned workout so tomorrow prompts Easy / Med / Hard
+            PhoneWearSyncManager.closeWatchApp(getApplication())
+            db.plannedWorkoutDao().deleteAll()
+
+            _session.value = _session.value.copy(
+                isGeneratingNextWorkout = false,
+                nextWorkoutSetupItems = emptyList(),
+                statusMessage = uploadMsg
+            )
         }
     }
 
     fun startNextSessionNow() {
         viewModelScope.launch {
             CardioTimerStateHolder.reset()
-            loadOrCreateSession()
+            _session.value = ActiveSessionState(
+                isLoading = false,
+                stage = WorkoutStage.INTENSITY_PICKER
+            )
         }
     }
 

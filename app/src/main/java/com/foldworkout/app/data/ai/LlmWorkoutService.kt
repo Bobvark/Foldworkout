@@ -7,6 +7,7 @@ import com.foldworkout.app.domain.logic.CardioGenerator
 import com.foldworkout.app.domain.model.CardioMachine
 import com.foldworkout.app.domain.model.CardioPlan
 import com.foldworkout.app.domain.model.CircuitExercisePlan
+import com.foldworkout.app.domain.model.WorkoutIntensity
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
@@ -51,11 +52,12 @@ class LlmWorkoutService {
         recentLogs: List<WorkoutLogEntity>,
         baselines: List<ExerciseBaselineEntity>,
         conflicts: List<ConflictPairEntity>,
-        targetCardioSeconds: Int = 600
+        targetCardioSeconds: Int = 600,
+        intensity: WorkoutIntensity = WorkoutIntensity.MEDIUM
     ): Result<AiNextWorkoutResponse> = withContext(Dispatchers.IO) {
         runCatching {
             require(apiKey.isNotBlank()) { "Missing API key for $provider" }
-            val prompt = buildPrompt(recentLogs, baselines, conflicts, targetCardioSeconds)
+            val prompt = buildPrompt(recentLogs, baselines, conflicts, targetCardioSeconds, intensity)
             val rawText = if (provider.equals("CLAUDE", ignoreCase = true)) {
                 callClaude(apiKey, prompt)
             } else {
@@ -74,7 +76,8 @@ class LlmWorkoutService {
         recentLogs: List<WorkoutLogEntity>,
         baselines: List<ExerciseBaselineEntity>,
         conflicts: List<ConflictPairEntity>,
-        targetCardioSeconds: Int
+        targetCardioSeconds: Int,
+        intensity: WorkoutIntensity
     ): String {
         val today = LocalDate.now()
         val todayEpoch = today.toEpochDay()
@@ -123,8 +126,15 @@ class LlmWorkoutService {
             "Cardio: Precor Elliptical, Marcy Spin Bike, MaxiClimber XL, Rowing Machine, Bowflex Max Trainer, Sole Treadmill, Jump Rope, Everlast Punching Bag"
         )
 
+        val intensityRule = when (intensity) {
+            WorkoutIntensity.EASY -> "EASY / RECOVERY MODE (user is sick or sore): Lighten weights by ~15% (rounded to 2.5 lb), pick simple single-joint and bodyweight/core movements, and keep cardio gentle."
+            WorkoutIntensity.MEDIUM -> "MEDIUM MODE (normal): Use standard baseline working weights and balanced exercise variety."
+            WorkoutIntensity.HARD -> "HARD MODE (feeling great): Pick complex compound multi-muscle lifts (squats, deadlifts, presses, rows, pull-ups, landmine, thrusters, etc.) with slightly heavier weights (+2.5 to +5 lbs over baseline)."
+        }
+
         val payload = buildJsonObject {
             put("today", JsonPrimitive(today.toString()))
+            put("requestedIntensity", JsonPrimitive(intensity.name))
             put("userHomeGymEquipment", JsonArray(availableEquipment.map { JsonPrimitive(it) }))
             put("recentLogs2Weeks", JsonArray(compactLogs))
             put("avoidOrDeprioritizeMusclesWorkedLastSession", JsonArray(lastSessionMuscles.map { JsonPrimitive(it) }))
@@ -139,6 +149,7 @@ class LlmWorkoutService {
         return """
             You are an expert strength & conditioning coach. Generate the user's NEXT workout as STRICT JSON ONLY (no markdown fences, no commentary).
             Rules:
+            0. INTENSITY MODE: $intensityRule
             1. Pick 3 exercises for circuitA and 3 exercises for circuitB from availableExercises.
             2. NOVELTY RULE: Prioritize exercises where lastDone is "NEVER" (or the oldest date) so the user cycles through all exercises before repeating any!
             3. NEVER put two exercises from conflictPairsNeverPairInSameCircuit in the same circuit.

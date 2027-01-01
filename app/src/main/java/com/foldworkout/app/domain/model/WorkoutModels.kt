@@ -2,6 +2,12 @@ package com.foldworkout.app.domain.model
 
 import kotlinx.serialization.Serializable
 
+enum class WorkoutIntensity(val title: String, val subtitle: String) {
+    EASY("Easy", "Sick / sore / light — lighter weights, simple & bodyweight moves"),
+    MEDIUM("Medium", "Normal — standard baseline weights & full variety"),
+    HARD("Hard", "Feeling great — complex multi-muscle lifts & heavier weights")
+}
+
 @Serializable
 data class CircuitExercisePlan(
     val exerciseName: String,

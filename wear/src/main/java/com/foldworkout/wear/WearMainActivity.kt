@@ -21,6 +21,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -79,6 +83,13 @@ class WearMainActivity : ComponentActivity() {
 private fun WearWorkoutScreen(onPhoneTimeout: () -> Unit) {
     val context = LocalContext.current
     val state by WearWorkoutStore.state.collectAsState()
+    val shouldClose by WearWorkoutStore.shouldClose.collectAsState()
+
+    LaunchedEffect(shouldClose) {
+        if (shouldClose) {
+            onPhoneTimeout()
+        }
+    }
 
     LaunchedEffect(Unit) {
         WearActionSender.pullLatestState(context)
@@ -143,65 +154,130 @@ private fun WearStrengthContent(state: WearWorkoutState) {
             )
         }
 
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Button(
-                onClick = { WearActionSender.sendAction(context, "WEIGHT_MINUS_5") },
-                modifier = Modifier.size(40.dp),
-                shape = CircleShape,
-                colors = ButtonDefaults.secondaryButtonColors()
-            ) {
-                Text("-5", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+        if (state.isTimeBased) {
+            val targetSec = state.durationSeconds.coerceAtLeast(15)
+            var remainingSec by remember(state.exerciseName, state.roundLabel, targetSec) {
+                mutableIntStateOf(targetSec)
+            }
+            var timerRunning by remember(state.exerciseName, state.roundLabel, targetSec) {
+                mutableStateOf(false)
             }
 
-            Text(
-                text = if (state.weightLbs <= 0.0) "BW" else "${formatWearWeight(state.weightLbs)} lb",
-                fontSize = 15.sp,
-                fontWeight = FontWeight.Bold,
-                color = Color.White
-            )
-
-            Button(
-                onClick = { WearActionSender.sendAction(context, "WEIGHT_PLUS_5") },
-                modifier = Modifier.size(40.dp),
-                shape = CircleShape,
-                colors = ButtonDefaults.secondaryButtonColors()
-            ) {
-                Text("+5", fontSize = 12.sp, fontWeight = FontWeight.Bold)
-            }
-        }
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Button(
-                onClick = { WearActionSender.sendAction(context, "REPS_MINUS_1") },
-                modifier = Modifier.size(40.dp),
-                shape = CircleShape,
-                colors = ButtonDefaults.secondaryButtonColors()
-            ) {
-                Text("-1", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+            LaunchedEffect(timerRunning, remainingSec) {
+                if (timerRunning && remainingSec > 0) {
+                    delay(1000L)
+                    remainingSec -= 1
+                } else if (timerRunning && remainingSec <= 0) {
+                    timerRunning = false
+                }
             }
 
-            Text(
-                text = if (state.isTimeBased) "${state.durationSeconds}s" else "${state.reps} reps",
-                fontSize = 14.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = Color(0xFF94A3B8)
-            )
-
-            Button(
-                onClick = { WearActionSender.sendAction(context, "REPS_PLUS_1") },
-                modifier = Modifier.size(40.dp),
-                shape = CircleShape,
-                colors = ButtonDefaults.secondaryButtonColors()
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Text("+1", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                Text(
+                    text = if (remainingSec == 0) "DONE!" else String.format(Locale.US, "%02d:%02d", remainingSec / 60, remainingSec % 60),
+                    fontSize = 28.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = if (remainingSec == 0) Color(0xFF4ADE80) else if (timerRunning) Color(0xFF38BDF8) else Color.White
+                )
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Button(
+                        onClick = {
+                            if (remainingSec == 0) remainingSec = targetSec
+                            timerRunning = !timerRunning
+                        },
+                        modifier = Modifier.height(38.dp),
+                        shape = RoundedCornerShape(19.dp),
+                        colors = ButtonDefaults.primaryButtonColors(
+                            backgroundColor = if (timerRunning) Color(0xFFF59E0B) else Color(0xFF38BDF8),
+                            contentColor = Color(0xFF0B0F19)
+                        )
+                    ) {
+                        Text(
+                            text = if (timerRunning) "Stop" else if (remainingSec < targetSec && remainingSec > 0) "Resume" else "Start",
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(horizontal = 10.dp)
+                        )
+                    }
+                    if (!timerRunning && remainingSec < targetSec) {
+                        Button(
+                            onClick = { remainingSec = targetSec },
+                            modifier = Modifier.height(38.dp),
+                            shape = RoundedCornerShape(19.dp),
+                            colors = ButtonDefaults.secondaryButtonColors()
+                        ) {
+                            Text("Reset", fontSize = 12.sp, modifier = Modifier.padding(horizontal = 6.dp))
+                        }
+                    }
+                }
+            }
+        } else {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Button(
+                    onClick = { WearActionSender.sendAction(context, "WEIGHT_MINUS_5") },
+                    modifier = Modifier.size(40.dp),
+                    shape = CircleShape,
+                    colors = ButtonDefaults.secondaryButtonColors()
+                ) {
+                    Text("-5", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                }
+
+                Text(
+                    text = if (state.weightLbs <= 0.0) "BW" else "${formatWearWeight(state.weightLbs)} lb",
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Color.White
+                )
+
+                Button(
+                    onClick = { WearActionSender.sendAction(context, "WEIGHT_PLUS_5") },
+                    modifier = Modifier.size(40.dp),
+                    shape = CircleShape,
+                    colors = ButtonDefaults.secondaryButtonColors()
+                ) {
+                    Text("+5", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                }
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Button(
+                    onClick = { WearActionSender.sendAction(context, "REPS_MINUS_1") },
+                    modifier = Modifier.size(40.dp),
+                    shape = CircleShape,
+                    colors = ButtonDefaults.secondaryButtonColors()
+                ) {
+                    Text("-1", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                }
+
+                Text(
+                    text = "${state.reps} reps",
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = Color(0xFF94A3B8)
+                )
+
+                Button(
+                    onClick = { WearActionSender.sendAction(context, "REPS_PLUS_1") },
+                    modifier = Modifier.size(40.dp),
+                    shape = CircleShape,
+                    colors = ButtonDefaults.secondaryButtonColors()
+                ) {
+                    Text("+1", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                }
             }
         }
 

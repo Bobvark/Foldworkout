@@ -24,6 +24,7 @@ object PhoneWearSyncManager {
     const val PATH_CURRENT_STATE = "/workout/current_state"
     const val PATH_ACTION = "/workout/action"
     const val PATH_OPEN_WATCH = "/workout/open_watch"
+    const val PATH_CLOSE_WATCH = "/workout/close_watch"
 
     fun openWatchApp(context: Context) {
         val appCtx = context.applicationContext
@@ -32,6 +33,17 @@ object PhoneWearSyncManager {
         nodeClient.connectedNodes.addOnSuccessListener { nodes ->
             nodes.forEach { node ->
                 msgClient.sendMessage(node.id, PATH_OPEN_WATCH, ByteArray(0))
+            }
+        }
+    }
+
+    fun closeWatchApp(context: Context) {
+        val appCtx = context.applicationContext
+        val nodeClient = Wearable.getNodeClient(appCtx)
+        val msgClient = Wearable.getMessageClient(appCtx)
+        nodeClient.connectedNodes.addOnSuccessListener { nodes ->
+            nodes.forEach { node ->
+                msgClient.sendMessage(node.id, PATH_CLOSE_WATCH, ByteArray(0))
             }
         }
     }

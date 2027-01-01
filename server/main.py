@@ -429,6 +429,23 @@ def get_dashboard():
         prev_d = d
 
     days_last_7 = sum(1 for d in parsed_dates if (today - d).days < 7)
+    days_last_30 = sum(1 for d in parsed_dates if (today - d).days < 30)
+    consistency_30d_pct = round((days_last_30 / 30.0) * 100)
+
+    sets_by_date = {}
+    for l in real_logs:
+        sets_by_date[l["date"]] = sets_by_date.get(l["date"], 0) + 1
+
+    habit_calendar = []
+    for offset in range(41, -1, -1):
+        d = today - timedelta(days=offset)
+        iso = d.isoformat()
+        habit_calendar.append({
+            "date": iso,
+            "day": d.strftime("%a")[0],
+            "completed": d in date_set,
+            "sets": sets_by_date.get(iso, 0),
+        })
     cardio_sec = int(meta.get("cardioTargetSeconds", "600"))
     steps_val = vitals_data.get("steps") or 0
     rhr_val = vitals_data.get("restingBpm")
@@ -510,6 +527,8 @@ def get_dashboard():
             "currentStreak": current_streak,
             "bestStreak": best_streak,
             "workoutDaysLast7": days_last_7,
+            "consistency30dPct": consistency_30d_pct,
+            "habitCalendar": habit_calendar,
             "badges": badges,
         },
         "benchmarks": benchmarks,

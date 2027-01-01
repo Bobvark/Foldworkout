@@ -3,6 +3,8 @@ package com.foldworkout.app.domain.logic
 import com.foldworkout.app.data.local.entity.ConflictPairEntity
 import com.foldworkout.app.data.local.entity.ExerciseBaselineEntity
 import com.foldworkout.app.domain.model.CircuitExercisePlan
+import com.foldworkout.app.domain.model.WorkoutIntensity
+import kotlin.math.roundToInt
 import kotlin.random.Random
 
 object WorkoutGenerator {
@@ -31,6 +33,7 @@ object WorkoutGenerator {
         recentlyWorkedMuscles: Set<String> = emptySet(),
         lastPerformedDateByExercise: Map<String, String> = emptyMap(),
         mediaFilter: ((String) -> Boolean)? = null,
+        intensity: WorkoutIntensity = WorkoutIntensity.MEDIUM,
         random: Random = Random.Default
     ): Pair<List<CircuitExercisePlan>, List<CircuitExercisePlan>> {
         val conflictSet = toConflictSet(conflicts)
@@ -39,10 +42,13 @@ object WorkoutGenerator {
         } else {
             available
         }
-        // Shuffle first for randomness within the same novelty tier, then sort unseen -> oldest -> newest
+        // Shuffle first for randomness within the same tier, then sort by intensity fit & novelty
         val pool = withMedia
             .shuffled(random)
-            .sortedBy { ex -> lastPerformedDateByExercise[ex.exerciseName] ?: "" }
+            .sortedWith(
+                compareBy<ExerciseBaselineEntity> { intensityRank(it, intensity) }
+                    .thenBy { ex -> lastPerformedDateByExercise[ex.exerciseName] ?: "" }
+            )
 
         val allMuscles = listOf("Chest", "Back", "Legs", "Shoulders", "Arms", "Core")
         val fresh = allMuscles.filter { m -> recentlyWorkedMuscles.none { it.equals(m, ignoreCase = true) } }.shuffled(random)
@@ -67,7 +73,26 @@ object WorkoutGenerator {
             preferredMuscles = circuitBMuscles
         )
 
-        return circuitA.map { it.toPlan() } to circuitB.map { it.toPlan() }
+        return circuitA.map { it.toPlan(intensity) } to circuitB.map { it.toPlan(intensity) }
+    }
+
+    private fun intensityRank(ex: ExerciseBaselineEntity, intensity: WorkoutIntensity): Int {
+        val nameLower = ex.exerciseName.lowercase()
+        val isComplex = listOf(
+            "squat", "deadlift", "clean", "snatch", "thruster", "landmine",
+            "pull-up", "pull up", "chin-up", "chin up", "renegade", "turkish",
+            "swing", "lunge", "burpee", "press", "row", "dip"
+        ).any { nameLower.contains(it) }
+        val isSimpleOrBw = ex.isBodyweight || ex.isTimeBased ||
+            ex.equipment.contains("Bodyweight", true) ||
+            ex.equipment.contains("Band", true) ||
+            !isComplex
+
+        return when (intensity) {
+            WorkoutIntensity.EASY -> if (ex.isBodyweight || ex.isTimeBased) 0 else if (isSimpleOrBw) 1 else 2
+            WorkoutIntensity.MEDIUM -> 0
+            WorkoutIntensity.HARD -> if (isComplex && !ex.isBodyweight) 0 else if (isComplex) 1 else 2
+        }
     }
 
     private fun pickCircuit(
@@ -123,19 +148,41 @@ object WorkoutGenerator {
         return match?.toPlan()
     }
 
-    fun ExerciseBaselineEntity.toPlan(): CircuitExercisePlan {
+    fun ExerciseBaselineEntity.toPlan(intensity: WorkoutIntensity = WorkoutIntensity.MEDIUM): CircuitExercisePlan {
         val timed = isTimeBased || ExerciseClassifier.isTimeBasedExercise(exerciseName)
-        val duration = if (timed) {
+        val baseDuration = if (timed) {
             if (defaultDurationSec > 0) defaultDurationSec else 60
         } else {
             defaultDurationSec
+        }
+        val duration = when {
+            !timed -> baseDuration
+            intensity == WorkoutIntensity.EASY -> (baseDuration * 0.75).roundToInt().coerceAtLeast(20)
+            intensity == WorkoutIntensity.HARD -> (baseDuration * 1.2).roundToInt().coerceAtMost(120)
+            else -> baseDuration
+        }
+        val adjustedWeight = when {
+            isBodyweight || lastWeightLbs <= 0.0 -> lastWeightLbs
+            intensity == WorkoutIntensity.EASY -> ((lastWeightLbs * 0.85) / 2.5).roundToInt() * 2.5
+            intensity == WorkoutIntensity.HARD -> {
+                val bump = if (lastWeightLbs <= 20.0) 2.5 else 5.0
+                lastWeightLbs + bump
+            }
+            else -> lastWeightLbs
+        }.let { if (!isBodyweight && lastWeightLbs > 0.0) it.coerceAtLeast(5.0) else it }
+
+        val adjustedReps = when {
+            timed -> targetReps.coerceAtLeast(1)
+            intensity == WorkoutIntensity.EASY -> (targetReps - 2).coerceAtLeast(6)
+            intensity == WorkoutIntensity.HARD -> (targetReps + 1).coerceAtMost(20)
+            else -> targetReps.coerceAtLeast(1)
         }
         return CircuitExercisePlan(
             exerciseName = exerciseName,
             muscleGroup = muscleGroup,
             equipment = equipment,
-            weightLbs = lastWeightLbs,
-            reps = targetReps.coerceAtLeast(1),
+            weightLbs = adjustedWeight,
+            reps = adjustedReps,
             isBodyweight = isBodyweight,
             isTimeBased = timed,
             durationSeconds = duration
